@@ -1,95 +1,48 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { StructuredData } from "@/components/structured-data";
-import { supabase } from "@/lib/supabase";
+import { getPortfolioRows, localizePortfolio } from "@/lib/portfolio-service";
+import { getRequestLanguage } from "@/lib/request-language";
 import { SITE_URL } from "@/lib/site";
 
-
-// Sayfayı dondurma, her istekte en güncel veriyi canlı çek
-export const revalidate = 0;
-
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin", "latin-ext"], // latin-ext: ğ, ş, ı, İ
+// latin-ext: ğ, ş, ı, İ
+const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext"] });
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin", "latin-ext"], // latin-ext: ğ, ş, ı, İ
-});
+// Yalnızca /admin kullanıyor; ana sayfada indirilmesin diye preload kapalı
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin", "latin-ext"], preload: false });
+const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin", "latin-ext"], preload: false });
 
-// DİNAMİK METADATA (Admin panelinde ne yazdıysan Google onu görür)
+const fontVariables = [inter, bricolage, geistSans, geistMono].map((font) => font.variable).join(" ");
+
 export async function generateMetadata(): Promise<Metadata> {
-  const { data: profile } = await supabase.from("profile").select("*").maybeSingle();
-
-  const title = profile?.meta_title || "Kerem SALTIK | iOS & Full-Stack Software Engineer";
-  const description = profile?.meta_description || "Software Engineering graduate building native iOS apps, web and backend systems.";
-  const keywords = profile?.keywords || ["Kerem Saltık", "iOS Developer", "Software Engineer", "Swift", "Next.js"];
+  const { profile } = localizePortfolio(await getPortfolioRows(), await getRequestLanguage());
 
   return {
     metadataBase: new URL(SITE_URL),
-    title: {
-      default: title,
-      template: `%s | ${profile?.name || "Kerem SALTIK"}`,
-    },
-    description: description,
-    keywords: keywords,
-    icons: {
-      icon: "/icon.svg",
-      shortcut: "/icon.svg",
-      apple: "/icon.svg",
-    },
-    alternates: {
-      canonical: SITE_URL,
-      languages: {
-        "tr-TR": `${SITE_URL}/?lang=tr`,
-        "en-US": `${SITE_URL}/?lang=en`,
-      },
-    },
-    openGraph: {
-      type: "website",
-      locale: "tr_TR",
-      url: SITE_URL,
-      title: title,
-      description: description,
-      siteName: `${profile?.name || "Kerem Saltık"} Portfolio`,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: title,
-      description: description,
-    },
+    title: { default: profile.metaTitle, template: `%s | ${profile.name}` },
+    icons: { icon: "/icon.svg", shortcut: "/icon.svg", apple: "/icon.svg" },
   };
 }
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  // Sunucu tarafında en güncel verileri çekip doğrudan Yapay Zeka Şemasına (AEO/GEO) veriyoruz
-  const { data: profile } = await supabase.from("profile").select("*").maybeSingle();
-  const { data: publications } = await supabase.from("publications").select("*");
-  const { data: projects } = await supabase.from("projects").select("*");
-  const { data: skills } = await supabase.from("skills").select("*");
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const [lang, rows] = await Promise.all([getRequestLanguage(), getPortfolioRows()]);
 
   return (
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={fontVariables} suppressHydrationWarning>
       <body className="antialiased selection:bg-zinc-800 selection:text-zinc-100">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        {/* color-scheme globals.css'te: tarayıcının zorla koyu modu açık temayı bozmasın */}
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem enableColorScheme={false}>
           {children}
         </ThemeProvider>
-        {/* Admin panelinden beslenen %100 Dinamik Yapay Zeka Şeması.
-            <head> elle yazılmaz: Netlify oraya bir HTML yorumu ekliyor ve React #418 veriyor. */}
-        <StructuredData
-          profile={profile}
-          publications={publications || []}
-          projects={projects || []}
-          skills={skills || []}
-        />
+        {/* <head> elle yazılmaz: Netlify oraya bir HTML yorumu ekliyor ve React #418 veriyor. */}
+        <StructuredData {...rows} />
       </body>
     </html>
   );
