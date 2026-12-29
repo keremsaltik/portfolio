@@ -18,9 +18,13 @@ export function LanguageSwitch({ lang }: { lang: Language }) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     document.cookie = `${LANG_COOKIE}=${next}; path=/; max-age=${ONE_YEAR}; samesite=lax`;
-    // Adresteki ?lang seçimin önüne geçmesin
-    window.history.replaceState(null, "", "/");
-    startTransition(() => router.refresh());
+    if (window.location.search) {
+      // Adresteki ?lang seçimin önüne geçer; temiz adrese gidilir. (replaceState + refresh
+      // birlikte kullanılmaz: Next yenilemeyi iptal ediyor ve dil değişmiyor.)
+      window.location.assign("/");
+    } else {
+      startTransition(() => router.refresh());
+    }
   };
 
   return (
