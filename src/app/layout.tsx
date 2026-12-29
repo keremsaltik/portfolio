@@ -78,19 +78,18 @@ export default async function RootLayout({
 
   return (
     <html lang="tr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
-      <head>
-        {/* Admin panelinden beslenen %100 Dinamik Yapay Zeka Şeması */}
-        <StructuredData 
+      <body className="antialiased selection:bg-zinc-800 selection:text-zinc-100">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          {children}
+        </ThemeProvider>
+        {/* Admin panelinden beslenen %100 Dinamik Yapay Zeka Şeması.
+            <head> elle yazılmaz: Netlify oraya bir HTML yorumu ekliyor ve React #418 veriyor. */}
+        <StructuredData
           profile={profile}
           publications={publications || []}
           projects={projects || []}
           skills={skills || []}
         />
-      </head>
-      <body className="antialiased selection:bg-zinc-800 selection:text-zinc-100">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          {children}
-        </ThemeProvider>
       </body>
     </html>
   );
