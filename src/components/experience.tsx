@@ -5,8 +5,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Briefcase, GraduationCap, Calendar } from "lucide-react";
 import { motion } from "framer-motion";
+import { translations, type Language } from "@/lib/i18n";
 
-export function Experience({ items, lang }: { items: any[]; lang: "tr" | "en" }) {
+export function Experience({ items, lang }: { items: any[]; lang: Language }) {
+  const t = translations[lang].experience;
   const [filter, setFilter] = useState<"work" | "education">("work");
 
   if (!items || items.length === 0) return null;
@@ -17,15 +19,13 @@ export function Experience({ items, lang }: { items: any[]; lang: "tr" | "en" })
     <section id="experience" className="w-full py-12 scroll-mt-20">
       <div className="flex flex-col items-center text-center mb-8">
         <Badge variant="outline" className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 mb-3 px-3.5 py-1 shadow-sm">
-          {lang === "tr" ? "Kariyer & Geçmiş" : "Career & Background"}
+          {t.badge}
         </Badge>
         <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {lang === "tr" ? "Deneyim ve Eğitim" : "Experience & Education"}
+          {t.title}
         </h2>
         <p className="text-zinc-600 dark:text-zinc-400 mt-2 text-sm sm:text-base max-w-xl">
-          {lang === "tr"
-            ? "Kurumsal ERP süreçlerinden tam yığın mobil sistemlere ve mühendislik eğitimime uzanan yolculuk."
-            : "Professional engineering journey across enterprise ERP environments, full-stack systems, and academia."}
+          {t.description}
         </p>
 
         {/* İKİ ŞIK GEÇİŞ BUTONU */}
@@ -39,7 +39,7 @@ export function Experience({ items, lang }: { items: any[]; lang: "tr" | "en" })
             }`}
           >
             <Briefcase className="w-4 h-4 text-blue-500" />
-            <span>{lang === "tr" ? "İş & Stajlar" : "Experience & Internships"}</span>
+            <span>{t.work}</span>
           </button>
 
           <button
@@ -51,7 +51,7 @@ export function Experience({ items, lang }: { items: any[]; lang: "tr" | "en" })
             }`}
           >
             <GraduationCap className="w-4 h-4 text-purple-500" />
-            <span>{lang === "tr" ? "Eğitim Dereceleri" : "Education"}</span>
+            <span>{t.education}</span>
           </button>
         </div>
       </div>

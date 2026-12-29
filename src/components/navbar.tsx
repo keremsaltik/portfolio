@@ -6,6 +6,7 @@ import Link from "next/link";
 import { 
   Home, 
   FolderGit2, 
+  Briefcase, 
   BookOpen, 
   Layers, 
   Mail, 
@@ -14,6 +15,7 @@ import {
   Globe
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { translations, type Language } from "@/lib/i18n";
 
 function GithubIcon({ className }: { className?: string }) {
   return (
@@ -32,7 +34,7 @@ function LinkedinIcon({ className }: { className?: string }) {
 }
 
 interface FloatingDockProps {
-  lang?: "tr" | "en";
+  lang?: Language;
   onToggleLang?: () => void;
   githubUrl?: string;
   linkedinUrl?: string;
@@ -53,11 +55,14 @@ export function FloatingDock({
     setMounted(true);
   }, []);
 
+  const t = translations[lang].nav;
+
   const navItems = [
-    { name: lang === "tr" ? "Giriş" : "Home", href: "#hero", icon: Home },
-    { name: lang === "tr" ? "Projeler" : "Projects", href: "#projects", icon: FolderGit2 },
-    { name: lang === "tr" ? "Yayınlar" : "Research", href: "#publications", icon: BookOpen },
-    { name: lang === "tr" ? "Yetenekler" : "Skills", href: "#skills", icon: Layers },
+    { name: t.home, href: "#hero", icon: Home },
+    { name: t.projects, href: "#projects", icon: FolderGit2 },
+    { name: t.experience, href: "#experience", icon: Briefcase },
+    { name: t.publications, href: "#publications", icon: BookOpen },
+    { name: t.skills, href: "#skills", icon: Layers },
   ];
 
   const toggleTheme = () => {
@@ -74,10 +79,12 @@ export function FloatingDock({
   return (
     <div className="fixed bottom-6 inset-x-0 z-50 flex justify-center px-4 pointer-events-none">
       <motion.div 
+        role="navigation"
+        aria-label={t.label}
         initial={{ y: 50, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4 }}
-        className="pointer-events-auto flex items-center gap-0.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-2xl shadow-zinc-400/20 dark:shadow-black/60 max-w-[95vw] overflow-x-auto scrollbar-none"
+        className="pointer-events-auto flex items-center gap-0.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-full bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md border border-zinc-200 dark:border-zinc-800 shadow-2xl shadow-zinc-400/20 dark:shadow-black/60 max-w-[95vw] overflow-x-auto scrollbar-none"
       >
         {/* Sayfa içi bölümler */}
         {navItems.map((item) => {
@@ -86,23 +93,25 @@ export function FloatingDock({
             <Link
               key={item.name}
               href={item.href}
-              className="p-2 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
+              className="p-1 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
               title={item.name}
+              aria-label={item.name}
             >
               <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
             </Link>
           );
         })}
 
-        <div className="w-[1px] h-5 bg-zinc-200 dark:bg-zinc-800 mx-1" />
+        <div className="w-[1px] h-5 bg-zinc-200 dark:bg-zinc-800 mx-0.5 sm:mx-1" />
 
         {/* GitHub */}
         <a
           href={githubUrl}
           target="_blank"
           rel="noreferrer"
-          className="p-2 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
+          className="p-1 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
           title="GitHub"
+          aria-label="GitHub"
         >
           <GithubIcon className="w-4 h-4 sm:w-5 sm:h-5" />
         </a>
@@ -112,8 +121,9 @@ export function FloatingDock({
           href={linkedinUrl}
           target="_blank"
           rel="noreferrer"
-          className="p-2 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
+          className="p-1 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
           title="LinkedIn"
+          aria-label="LinkedIn"
         >
           <LinkedinIcon className="w-4 h-4 sm:w-5 sm:h-5" />
         </a>
@@ -121,20 +131,22 @@ export function FloatingDock({
         {/* Mail */}
         <a
           href={`mailto:${email}`}
-          className="p-2 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
-          title="E-posta Gönder"
+          className="p-1 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200"
+          title={t.sendEmail}
+          aria-label={t.sendEmail}
         >
           <Mail className="w-4 h-4 sm:w-5 sm:h-5" />
         </a>
 
-        <div className="w-[1px] h-5 bg-zinc-200 dark:bg-zinc-800 mx-1" />
+        <div className="w-[1px] h-5 bg-zinc-200 dark:bg-zinc-800 mx-0.5 sm:mx-1" />
 
         {/* Dil Değiştirici Buton (TR / EN) */}
         {onToggleLang && (
           <button
             onClick={onToggleLang}
             className="px-2.5 py-1 rounded-full text-xs font-bold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all flex items-center gap-1 border border-zinc-200 dark:border-zinc-800"
-            title="Dili Değiştir"
+            title={t.changeLanguage}
+            aria-label={t.changeLanguage}
           >
             <Globe className="w-3 h-3 text-zinc-500" />
             <span>{lang.toUpperCase()}</span>
@@ -145,8 +157,9 @@ export function FloatingDock({
         {mounted && (
           <button
             onClick={toggleTheme}
-            className="p-2 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200 relative overflow-hidden"
-            title="Temayı Değiştir"
+            className="p-1 sm:p-2.5 rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-all duration-200 relative overflow-hidden"
+            title={t.changeTheme}
+            aria-label={t.changeTheme}
           >
             <motion.div
               key={resolvedTheme}

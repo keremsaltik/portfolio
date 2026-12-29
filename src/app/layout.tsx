@@ -12,12 +12,12 @@ export const revalidate = 0;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"], // latin-ext: ğ, ş, ı, İ
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"], // latin-ext: ğ, ş, ı, İ
 });
 
 // DİNAMİK METADATA (Admin panelinde ne yazdıysan Google onu görür)
@@ -76,7 +76,7 @@ export default async function RootLayout({
   const { data: skills } = await supabase.from("skills").select("*");
 
   return (
-    <html lang="tr" suppressHydrationWarning>
+    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head>
         {/* Admin panelinden beslenen %100 Dinamik Yapay Zeka Şeması */}
         <StructuredData 
@@ -86,7 +86,7 @@ export default async function RootLayout({
           skills={skills || []}
         />
       </head>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased selection:bg-zinc-800 selection:text-zinc-100`}>
+      <body className="antialiased selection:bg-zinc-800 selection:text-zinc-100">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
         </ThemeProvider>

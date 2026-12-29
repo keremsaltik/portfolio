@@ -5,6 +5,8 @@ export const DATA = {
   location: "İstanbul, Türkiye",
   about:
     "Güvenli, yüksek performanslı web sistemleri ve kurumsal çözümler geliştiren yazılım mühendisi. Kriptografik veri güvenliği, full-stack mimariler ve kurumsal ERP süreçleri üzerine odaklanıyorum. Ayrıca akademik düzeyde yapay zeka ve şifreleme teknolojileri üzerine araştırmalar yürütüyorum.",
+  aboutEn:
+    "Software engineer building secure, high-performance web systems and enterprise solutions. I focus on cryptographic data security, full-stack architectures, and enterprise ERP processes. I also conduct academic research on artificial intelligence and encryption technologies.",
   contact: {
     email: "keremsaltikbusiness@gmail.com",
     tel: "+90 535 398 77 93",
@@ -43,7 +45,7 @@ export const DATA = {
       subtitle: "App Store'da Yayında",
       isLiveAppStore: true,
       description:
-        "Cihaz içi VisionKit OCR ve özel Core ML modelleriyle çalışan, CryptoKit (AES-256) ve Keychain ile uçtan uca şifreli yerel belge yönetim uygulaması. Güvenli Share Extension entegrasyonu içerir.",
+        "Cihaz içi VisionKit OCR ve özel Core ML modelleriyle çalışan, belgelerin CryptoKit (AES-256) ve Keychain ile cihaz üzerinde şifrelendiği yerel belge yönetim uygulaması. Güvenli Share Extension entegrasyonu içerir.",
       technologies: ["SwiftUI", "SwiftData", "Core ML", "CryptoKit (AES-256)", "VisionKit"],
       link: "https://apps.apple.com", // Buraya kendi App Store linkini yapıştırırsın
       featured: true,
