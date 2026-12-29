@@ -4,6 +4,10 @@
 
 html {
   scroll-behavior: smooth;
+  color-scheme: only light; /* "only": tarayıcı açık temayı zorla koyulaştırmasın */
+}
+html.dark {
+  color-scheme: dark;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -131,11 +135,4 @@ html {
   html {
     @apply font-sans;
   }
-}
-
-/* Apple tarzı sinematik ekran geçiş efekti */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.4s;
-  animation-timing-function: ease-in-out;
 }

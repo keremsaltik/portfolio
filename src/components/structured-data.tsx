@@ -1,15 +1,7 @@
+import type { PortfolioRows } from "@/lib/portfolio-service";
 import { SITE_URL } from "@/lib/site";
 
-interface StructuredDataProps {
-  profile: any;
-  publications: any[];
-  projects: any[];
-  skills: any[];
-}
-
-export function StructuredData({ profile, publications, projects, skills }: StructuredDataProps) {
-  if (!profile) return null;
-
+export function StructuredData({ profile, publications, projects, skills }: PortfolioRows) {
   // Veritabanındaki tüm yetenekleri tek bir düz diziye çıkarıp AI'ya sunuyoruz
   const allSkills = skills.flatMap((s) => s.items || []);
 
@@ -73,7 +65,7 @@ export function StructuredData({ profile, publications, projects, skills }: Stru
     <script
       id="json-ld-schema"
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData).replace(/</g, "\\u003c") }}
     />
   );
 }

@@ -1,73 +1,84 @@
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
-import { getPortfolioRows, localizePortfolio, type PortfolioRows } from "@/lib/portfolio-service";
+import type { Metadata } from "next";
+import { getPortfolioRows, localizePortfolio } from "@/lib/portfolio-service";
 import { translations } from "@/lib/i18n";
-import { useLanguage } from "@/lib/language";
-import { Hero } from "@/components/hero";
-import { Projects } from "@/components/projects";
-import { Publications } from "@/components/publications";
-import { Skills } from "@/components/skills";
-import { Footer } from "@/components/footer";
-import { FloatingDock } from "@/components/navbar";
-import { Experience } from "@/components/experience";
+import { LANG_PARAM, toLanguage } from "@/lib/language";
+import { getRequestLanguage } from "@/lib/request-language";
+import { SITE_URL } from "@/lib/site";
+import { SiteHeader } from "@/components/home/site-header";
+import { Hero } from "@/components/home/hero";
+import { Projects } from "@/components/home/projects";
+import { Background } from "@/components/home/background";
+import { Publications } from "@/components/home/publications";
+import { Skills } from "@/components/home/skills";
+import { Contact } from "@/components/home/contact";
+import "./home.css";
 
-export default function Home() {
-  const { lang, toggleLanguage } = useLanguage();
-  const [rows, setRows] = useState<PortfolioRows | null>(null);
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-  // Veriler bir kez çekilir; dil değişince yeniden istek atılmaz, sadece metinler değişir
-  useEffect(() => {
-    let active = true;
-    getPortfolioRows().then((result) => {
-      if (active) setRows(result);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const lang = await getRequestLanguage();
+  const rows = await getPortfolioRows();
+  const { profile } = localizePortfolio(rows, lang);
 
-  const data = useMemo(() => (rows ? localizePortfolio(rows, lang) : null), [rows, lang]);
+  // /?lang=tr ve /?lang=en ayrı sayfalardır; "/" ziyaretçinin diline göre değişir
+  const param = (await searchParams)[LANG_PARAM];
+  const explicit = toLanguage(typeof param === "string" ? param : null);
+  const url = explicit ? `${SITE_URL}/?${LANG_PARAM}=${explicit}` : SITE_URL;
 
-  // Admin'de belirlediğin SEO başlığını tarayıcı sekmesine bas
-  const pageTitle = data?.profile.metaTitle;
-  useEffect(() => {
-    if (pageTitle) document.title = pageTitle;
-  }, [pageTitle]);
+  // Meta açıklama panelde tek dilli ve Türkçe; İngilizce sayfada tanıtım metni kullanılır
+  const description = (lang === "tr" && rows.profile.meta_description) || profile.about;
 
-  if (!data) {
-    return (
-      <main className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex items-center justify-center">
-        <div role="status" aria-label={translations[lang].common.loading} className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 dark:border-zinc-100" />
-      </main>
-    );
-  }
+  return {
+    title: { absolute: profile.metaTitle },
+    description,
+    keywords: rows.profile.keywords ?? undefined,
+    alternates: {
+      canonical: url,
+      languages: {
+        tr: `${SITE_URL}/?${LANG_PARAM}=tr`,
+        en: `${SITE_URL}/?${LANG_PARAM}=en`,
+        "x-default": SITE_URL,
+      },
+    },
+    openGraph: {
+      type: "website",
+      locale: lang === "tr" ? "tr_TR" : "en_US",
+      alternateLocale: lang === "tr" ? "en_US" : "tr_TR",
+      url,
+      title: profile.metaTitle,
+      description,
+      siteName: `${profile.name} Portfolio`,
+    },
+    twitter: { card: "summary_large_image", title: profile.metaTitle, description },
+  };
+}
+
+export default async function Home() {
+  const lang = await getRequestLanguage();
+  const { profile, projects, work, education, publications, skills } = localizePortfolio(
+    await getPortfolioRows(),
+    lang,
+  );
+  const t = translations[lang];
 
   return (
-    <main className="min-h-screen bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-zinc-800 relative pb-32 transition-colors duration-300 overflow-x-hidden">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#0000000a_1px,transparent_1px),linear-gradient(to_bottom,#0000000a_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#27272a15_1px,transparent_1px),linear-gradient(to_bottom,#27272a15_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] pointer-events-none" />
-
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 space-y-16">
-        <Hero profile={data.profile} lang={lang} />
-        <Projects projects={data.projects} lang={lang} />
-        <Experience items={data.experience} lang={lang} />
-        <Publications publications={data.publications} lang={lang} />
-        <Skills skills={data.skills} lang={lang} />
-        <Footer 
-          email={data.profile.email} 
-          name={data.profile.name} 
-          lang={lang} 
-          isAvailable={data.profile.isAvailable} 
-        />
-      </div>
-
-      <FloatingDock 
-        lang={lang} 
-        onToggleLang={toggleLanguage}
-        githubUrl={data.profile.github}
-        linkedinUrl={data.profile.linkedin}
-        email={data.profile.email}
-      />
-    </main>
+    <div className="site">
+      <a className="skip" href="#icerik">
+        {t.skip}
+      </a>
+      <SiteHeader lang={lang} isAvailable={profile.isAvailable} />
+      <main id="icerik" tabIndex={-1}>
+        <Hero profile={profile} t={t} />
+        <Projects projects={projects} lang={lang} />
+        <Background work={work} education={[...education, ...t.certificates.map((c) => ({ ...c, id: c.title }))]} t={t} />
+        <Publications publications={publications} t={t.publications} />
+        <Skills skills={skills} title={t.skills} />
+      </main>
+      <Contact profile={profile} t={t.contact} />
+      {/* JavaScript kapalıysa kapalı duran ayrıntılar da okunabilsin */}
+      <noscript>
+        <style>{".site .panel{display:block!important}.site .toggle,.site .copy{display:none!important}"}</style>
+      </noscript>
+    </div>
   );
 }
