@@ -73,7 +73,6 @@ export function StructuredData({ profile, publications, projects, skills }: Stru
     <script
       id="json-ld-schema"
       type="application/ld+json"
-      suppressHydrationWarning
       dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
     />
   );

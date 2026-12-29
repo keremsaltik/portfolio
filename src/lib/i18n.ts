@@ -222,41 +222,16 @@ export const translations: Record<Language, Translations> = { tr, en };
 // eşleşme biter ve paneldeki yeni metin olduğu gibi gösterilir.
 const contentText: Record<Language, Record<string, string>> = {
   tr: {
-    // Unvan ve sekme başlığı
-    "Software Engineer | Full-Stack & Systems": "Yazılım Mühendisi | Full-Stack & Sistemler",
-    "Kerem Saltık | Software Engineer": "Kerem Saltık | Yazılım Mühendisi",
-    "Kerem SALTIK | Software Engineer": "Kerem SALTIK | Yazılım Mühendisi",
-
-    // Docura: belgeler cihazda AES-GCM (256 bit) ile şifrelenir; "uçtan uca" ifadesi doğru değildi
-    "Cihaz içi VisionKit OCR ve özel Core ML modelleriyle çalışan, CryptoKit (AES-256) ve Keychain ile uçtan uca şifreli yerel belge yönetim uygulaması. Güvenli Share Extension entegrasyonu içerir.":
-      "Cihaz içi VisionKit OCR ve özel Core ML modelleriyle çalışan, belgelerin CryptoKit (AES-256) ve Keychain ile cihaz üzerinde şifrelendiği yerel belge yönetim uygulaması. Güvenli Share Extension entegrasyonu içerir.",
-
-    // TodyApp: Türkçe alanları boş olduğu için İngilizcesinden çevrildi
-    "REST API powered by Swift Vapor with Fluent ORM and PostgreSQL relational management.":
-      "Swift Vapor ile geliştirilen, Fluent ORM ve PostgreSQL ile ilişkisel veri yönetimi sağlayan REST API.",
-    "High-security session management integrated with JWT and Bcrypt token encryption.":
-      "Parolalar Bcrypt ile hash'lenerek saklanır, oturumlar JWT ile doğrulanır.",
-
-    // Eğitim açıklamaları
+    // Eğitim açıklamaları: panelde henüz kısa halleri duruyor
     "Not Ortalaması: 3.26 / 4.00":
       "Not Ortalaması: 3.26 / 4.00. Yazılım mimarisi, yapay zeka, kriptografik güvenlik ve sistem mühendisliği alanlarına odaklanıldı.",
     "Not Ortalaması: 3.41 / 4.00":
       "Not Ortalaması: 3.41 / 4.00. Algoritma tasarımı, nesne yönelimli programlama ve ilişkisel veritabanı sistemlerinin temelleri tamamlandı.",
-
-    // Etiketler
-    "3.26 GPA": "3.26 Not Ortalaması",
-    "3.41 GPA": "3.41 Not Ortalaması",
   },
-  en: {
-    // Etiketler
-    "Kurumsal Süreçler": "Enterprise Processes",
-    "Lisans Derecesi": "Bachelor's Degree",
-    "Ön Lisans": "Associate Degree",
-    "Kriptografi (AES-256)": "Cryptography (AES-256)",
-  },
+  en: {},
 };
 
-export function localizeText<T extends string | null | undefined>(text: T, lang: Language): T | string {
+function localizeText<T extends string | null | undefined>(text: T, lang: Language): T | string {
   if (!text) return text;
   return contentText[lang][text.trim()] ?? text;
 }

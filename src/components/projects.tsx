@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, Sparkles, ExternalLink, Cpu, Shield, Layers, ChevronLeft, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { motion } from "framer-motion";
+import { TechText } from "@/components/tech-text";
 import { translations, type Language } from "@/lib/i18n";
 
 // Linki GitHub deposu olmayan projeler canlı site olarak etiketlenir
@@ -64,7 +65,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: Language }
               <CardHeader>
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-xs font-semibold tracking-wider uppercase text-zinc-500">
-                    {project.subtitle}
+                    <TechText>{project.subtitle}</TechText>
                   </span>
 
                   {project.isLiveAppStore ? (

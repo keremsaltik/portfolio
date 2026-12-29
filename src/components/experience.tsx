@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Briefcase, GraduationCap, Calendar } from "lucide-react";
 import { motion } from "framer-motion";
+import { TechText } from "@/components/tech-text";
 import { translations, type Language } from "@/lib/i18n";
 
 export function Experience({ items, lang }: { items: any[]; lang: Language }) {
@@ -98,7 +99,7 @@ export function Experience({ items, lang }: { items: any[]; lang: Language }) {
 
                 <div className="mb-3">
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    {item.subtitle}
+                    <TechText>{item.subtitle}</TechText>
                   </span>
                 </div>
 
