@@ -4,8 +4,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowDownRight, Send, FileDown } from "lucide-react";
 import { motion } from "framer-motion";
+import { translations, type Language } from "@/lib/i18n";
 
-export function Hero({ profile, lang }: { profile: any; lang: "tr" | "en" }) {
+export function Hero({ profile, lang }: { profile: any; lang: Language }) {
+  const t = translations[lang].hero;
+
   if (!profile) return null;
 
   return (
@@ -36,7 +39,7 @@ export function Hero({ profile, lang }: { profile: any; lang: "tr" | "en" }) {
       <motion.div initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.4 }} className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Button asChild className="rounded-full bg-zinc-900 text-zinc-100 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200 px-6 font-medium shadow-sm h-11">
           <a href="#projects">
-            {lang === "tr" ? "Projeleri İncele" : "Explore Projects"}
+            {t.projects}
             <ArrowDownRight className="w-4 h-4 ml-1.5" />
           </a>
         </Button>
@@ -46,14 +49,14 @@ export function Hero({ profile, lang }: { profile: any; lang: "tr" | "en" }) {
           <Button asChild variant="outline" className="rounded-full border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 px-5 font-medium shadow-sm h-11 gap-2">
             <a href={profile.cv_url} target="_blank" rel="noreferrer">
               <FileDown className="w-4 h-4 text-blue-500" />
-              {lang === "tr" ? "Özgeçmiş İndir (PDF)" : "Download Resume (PDF)"}
+              {t.resume}
             </a>
           </Button>
         )}
 
         <Button asChild variant="ghost" className="rounded-full text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 px-5 h-11">
           <a href={`mailto:${profile.email}`}>
-            {lang === "tr" ? "İletişime Geç" : "Get in Touch"}
+            {t.contact}
             <Send className="w-3.5 h-3.5 ml-2" />
           </a>
         </Button>

@@ -13,8 +13,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { FileCheck2, GraduationCap, ArrowUpRight, BookOpen, ExternalLink } from "lucide-react";
 import { motion } from "framer-motion";
+import { translations, type Language } from "@/lib/i18n";
 
-export function Publications({ publications, lang }: { publications: any[]; lang: "tr" | "en" }) {
+export function Publications({ publications, lang }: { publications: any[]; lang: Language }) {
+  const t = translations[lang].publications;
   const [selectedPub, setSelectedPub] = useState<any>(null);
 
   return (
@@ -22,15 +24,13 @@ export function Publications({ publications, lang }: { publications: any[]; lang
       <div className="flex flex-col items-center text-center mb-12">
         <Badge variant="outline" className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 mb-3 px-3 py-1 gap-1.5 shadow-sm">
           <GraduationCap className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
-          {lang === "tr" ? "Ar-Ge & Literatür" : "R&D & Research"}
+          {t.badge}
         </Badge>
         <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {lang === "tr" ? "Yayınlar ve Araştırmalar" : "Publications & Research"}
+          {t.title}
         </h2>
         <p className="text-zinc-600 dark:text-zinc-400 mt-2 text-sm sm:text-base max-w-xl">
-          {lang === "tr"
-            ? "Akademik özetleri ve metodolojik kapsamı incelemek için makalelerin üzerine tıklayın."
-            : "Click on any paper to review abstract, scientific methodology, and citations."}
+          {t.description}
         </p>
       </div>
 
@@ -61,7 +61,7 @@ export function Publications({ publications, lang }: { publications: any[]; lang
                 <CardTitle className="text-lg sm:text-xl font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors flex items-center justify-between">
                   <span>{pub.title}</span>
                   <span className="text-xs font-normal text-zinc-400 flex items-center gap-1 group-hover:text-emerald-500 transition-colors">
-                    {lang === "tr" ? "İncele" : "Review"}
+                    {t.review}
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
                 </CardTitle>
@@ -84,7 +84,7 @@ export function Publications({ publications, lang }: { publications: any[]; lang
       {/* MAKALE DETAY MODALI */}
       <Dialog open={!!selectedPub} onOpenChange={(open) => !open && setSelectedPub(null)}>
         {selectedPub && (
-          <DialogContent className="max-w-xl bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 p-6 sm:p-8 rounded-2xl shadow-2xl">
+          <DialogContent closeLabel={translations[lang].common.close} className="max-w-xl bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 p-6 sm:p-8 rounded-2xl shadow-2xl">
             <DialogHeader className="text-left pb-4 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-2 mb-2">
                 <Badge variant="outline" className="border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-xs">
@@ -104,7 +104,7 @@ export function Publications({ publications, lang }: { publications: any[]; lang
               <div>
                 <h4 className="font-bold text-zinc-900 dark:text-zinc-100 mb-1 flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4 text-emerald-500" />
-                  {lang === "tr" ? "Geniş Özet (Abstract)" : "Extended Abstract"}
+                  {t.abstract}
                 </h4>
                 <p className="bg-zinc-50 dark:bg-zinc-800/40 p-4 rounded-xl border border-zinc-200 dark:border-zinc-800">
                   {selectedPub.description}
@@ -112,16 +112,14 @@ export function Publications({ publications, lang }: { publications: any[]; lang
               </div>
 
               <div className="p-3 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl text-blue-700 dark:text-blue-300 text-xs">
-                💡 {lang === "tr" 
-                  ? "Bu araştırma, akademik hakem değerlendirmesinden (peer-reviewed) geçmiş ve uluslararası bilimsel indekslerde listelenmiştir." 
-                  : "This paper is peer-reviewed and indexed in international scientific literature."}
+                💡 {t.peerReviewed}
               </div>
 
               {selectedPub.link && (
                 <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex justify-end">
                   <Button asChild size="sm" className="bg-zinc-900 hover:bg-zinc-800 text-zinc-100 dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-950 rounded-xl text-xs gap-1.5">
                     <a href={selectedPub.link} target="_blank" rel="noreferrer">
-                      {lang === "tr" ? "Yayını Görüntüle / DOI" : "View Paper / DOI"}
+                      {t.view}
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
                   </Button>

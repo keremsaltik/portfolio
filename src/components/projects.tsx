@@ -13,8 +13,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { ArrowUpRight, Sparkles, ExternalLink, Cpu, Shield, Layers, ChevronLeft, ChevronRight, Image as ImageIcon } from "lucide-react";
 import { motion } from "framer-motion";
+import { translations, type Language } from "@/lib/i18n";
 
-export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en" }) {
+// Linki GitHub deposu olmayan projeler canlı site olarak etiketlenir
+const isSourceLink = (link?: string) => !link || link.includes("github.com");
+
+export function Projects({ projects, lang }: { projects: any[]; lang: Language }) {
+  const t = translations[lang].projects;
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -32,15 +37,13 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
     <section id="projects" className="w-full py-12 scroll-mt-20">
       <div className="flex flex-col items-center text-center mb-12">
         <Badge variant="outline" className="border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 text-zinc-600 dark:text-zinc-400 mb-3 px-3 py-1 shadow-sm">
-          {lang === "tr" ? "Seçilmiş İşler & Mimariler" : "Featured Works & Architecture"}
+          {t.badge}
         </Badge>
         <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-          {lang === "tr" ? "Öne Çıkan Projeler" : "Featured Projects"}
+          {t.title}
         </h2>
         <p className="text-zinc-600 dark:text-zinc-400 mt-2 text-sm sm:text-base max-w-xl">
-          {lang === "tr"
-            ? "Detayları, mimari kararları ve ekranları incelemek için kartların üzerine tıklayın."
-            : "Click on any project to explore engineering architecture, security, and live previews."}
+          {t.description}
         </p>
       </div>
 
@@ -67,11 +70,11 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                   {project.isLiveAppStore ? (
                     <Badge className="bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 gap-1.5 px-2.5 py-0.5 text-xs font-medium">
                       <Sparkles className="w-3 h-3 text-blue-500 dark:text-blue-400" />
-                      {lang === "tr" ? "App Store'da Canlı" : "Live on App Store"}
+                      {t.liveOnAppStore}
                     </Badge>
                   ) : (
                     <Badge variant="outline" className="border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-400 text-xs">
-                      Production / Git
+                      {isSourceLink(project.link) ? t.production : t.live}
                     </Badge>
                   )}
                 </div>
@@ -79,7 +82,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                 <CardTitle className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors flex items-center justify-between">
                   <span>{project.title}</span>
                   <span className="text-xs font-normal text-zinc-400 flex items-center gap-1 group-hover:text-blue-500 transition-colors">
-                    {lang === "tr" ? "Detaylar" : "Details"}
+                    {t.details}
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
                 </CardTitle>
@@ -112,7 +115,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
           const images = getImages(selectedProject.imageUrl);
 
           return (
-            <DialogContent className="max-w-3xl w-[92vw] sm:w-full bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 p-6 sm:p-10 max-h-[88vh] overflow-y-auto overflow-x-hidden rounded-3xl shadow-2xl space-y-6">
+            <DialogContent closeLabel={translations[lang].common.close} className="max-w-3xl w-[92vw] sm:w-full bg-white dark:bg-zinc-900 border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 p-6 sm:p-10 max-h-[88vh] overflow-y-auto overflow-x-hidden rounded-3xl shadow-2xl space-y-6">
               
               <DialogHeader className="text-left space-y-2 border-b border-zinc-100 dark:border-zinc-800 pb-5 max-w-full">
                 <div className="flex items-center gap-2">
@@ -148,7 +151,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
 
                     <img
                       src={images[activeImageIndex]}
-                      alt={`${selectedProject.title} Ekran ${activeImageIndex + 1}`}
+                      alt={`${selectedProject.title} ${t.screenshot} ${activeImageIndex + 1}`}
                       draggable="false"
                       className="max-w-full max-h-[360px] w-auto h-auto object-contain mx-auto transition-all duration-300 pointer-events-none select-none [-webkit-touch-callout:none]"
                     />
@@ -160,7 +163,8 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                           type="button"
                           onClick={() => setActiveImageIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1))}
                           className="absolute left-3 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-all opacity-80 group-hover:opacity-100 shadow-md"
-                          title="Önceki Görsel"
+                          title={t.previousImage}
+                          aria-label={t.previousImage}
                         >
                           <ChevronLeft className="w-5 h-5" />
                         </button>
@@ -168,7 +172,8 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                           type="button"
                           onClick={() => setActiveImageIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0))}
                           className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-full bg-black/60 text-white hover:bg-black/80 transition-all opacity-80 group-hover:opacity-100 shadow-md"
-                          title="Sonraki Görsel"
+                          title={t.nextImage}
+                          aria-label={t.nextImage}
                         >
                           <ChevronRight className="w-5 h-5" />
                         </button>
@@ -194,7 +199,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                               : "border-zinc-300 dark:border-zinc-800 opacity-60 hover:opacity-100"
                           }`}
                         >
-                          <img src={img} alt="Önizleme" draggable="false" className="w-full h-full object-cover pointer-events-none select-none [-webkit-touch-callout:none]" />
+                          <img src={img} alt={`${t.preview} ${idx + 1}`} draggable="false" className="w-full h-full object-cover pointer-events-none select-none [-webkit-touch-callout:none]" />
                         </button>
                       ))}
                     </div>
@@ -206,45 +211,51 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                     <ImageIcon className="w-7 h-7 text-zinc-500" />
                   </div>
                   <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                    {selectedProject.isLiveAppStore ? "iOS Native UI & Ekran Görüntüleri" : "Web Dashboard & Mimari Akış"}
+                    {selectedProject.isLiveAppStore ? t.appPlaceholder : isSourceLink(selectedProject.link) ? t.webPlaceholder : t.sitePlaceholder}
                   </p>
                 </div>
               )}
 
               {/* Teknik Mimari & Güvenlik Kartları */}
-              <div className="space-y-3 pt-2 max-w-full">
-                <h4 className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold flex items-center gap-1.5">
-                  <Cpu className="w-4 h-4 text-blue-500" />
-                  {lang === "tr" ? "Teknik Mimari & Güvenlik Kararları" : "Architecture & Security Decisions"}
-                </h4>
+              {(selectedProject.security || selectedProject.architecture) && (
+                <div className="space-y-3 pt-2 max-w-full">
+                  <h4 className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold flex items-center gap-1.5">
+                    <Cpu className="w-4 h-4 text-blue-500" />
+                    {t.decisions}
+                  </h4>
                 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
-                  <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 leading-relaxed shadow-sm">
-                    <span className="font-bold block text-zinc-900 dark:text-zinc-100 mb-1.5 flex items-center gap-1.5 text-xs uppercase tracking-wide">
-                      <Shield className="w-4 h-4 text-emerald-500" />
-                      {lang === "tr" ? "Veri Güvenliği" : "Data Security"}
-                    </span>
-                    <p className="text-zinc-600 dark:text-zinc-300">
-                      {selectedProject.security || (lang === "tr" ? "CryptoKit (AES-256) şifreleme ve Keychain ile biyometrik (FaceID) koruma." : "CryptoKit (AES-256) on-device encryption and Keychain biometric protection.")}
-                    </p>
-                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                    {selectedProject.security && (
+                      <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 leading-relaxed shadow-sm">
+                        <span className="font-bold block text-zinc-900 dark:text-zinc-100 mb-1.5 flex items-center gap-1.5 text-xs uppercase tracking-wide">
+                          <Shield className="w-4 h-4 text-emerald-500" />
+                          {t.security}
+                        </span>
+                        <p className="text-zinc-600 dark:text-zinc-300">
+                          {selectedProject.security}
+                        </p>
+                      </div>
+                    )}
 
-                  <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 leading-relaxed shadow-sm">
-                    <span className="font-bold block text-zinc-900 dark:text-zinc-100 mb-1.5 flex items-center gap-1.5 text-xs uppercase tracking-wide">
-                      <Cpu className="w-4 h-4 text-blue-500" />
-                      {lang === "tr" ? "Sistem Mimarisi" : "System Architecture"}
-                    </span>
-                    <p className="text-zinc-600 dark:text-zinc-300">
-                      {selectedProject.architecture || (lang === "tr" ? "VisionKit OCR ve Core ML model pipeline'ı ile çevrimdışı işlem altyapısı." : "VisionKit OCR and Core ML on-device machine learning pipeline.")}
-                    </p>
+                    {selectedProject.architecture && (
+                      <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-800 leading-relaxed shadow-sm">
+                        <span className="font-bold block text-zinc-900 dark:text-zinc-100 mb-1.5 flex items-center gap-1.5 text-xs uppercase tracking-wide">
+                          <Cpu className="w-4 h-4 text-blue-500" />
+                          {t.architecture}
+                        </span>
+                        <p className="text-zinc-600 dark:text-zinc-300">
+                          {selectedProject.architecture}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
+              )}
 
               {/* Teknolojiler */}
               <div className="space-y-2 pt-1 max-w-full">
                 <h4 className="text-xs font-mono uppercase tracking-wider text-zinc-400 font-bold">
-                  {lang === "tr" ? "Kullanılan Teknolojiler" : "Tech Stack"}
+                  {t.technologies}
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {selectedProject.technologies?.map((tech: string) => (
@@ -263,8 +274,8 @@ export function Projects({ projects, lang }: { projects: any[]; lang: "tr" | "en
                 <Button asChild size="lg" className="bg-zinc-900 hover:bg-zinc-800 text-zinc-100 dark:bg-zinc-100 dark:hover:bg-zinc-200 dark:text-zinc-950 rounded-2xl text-xs sm:text-sm gap-2 shadow-md">
                   <a href={selectedProject.link} target="_blank" rel="noreferrer">
                     {selectedProject.isLiveAppStore 
-                      ? (lang === "tr" ? "App Store'da İncele" : "View on App Store")
-                      : (lang === "tr" ? "Projeyi İncele / Git" : "View Project / Source")}
+                      ? t.viewOnAppStore
+                      : isSourceLink(selectedProject.link) ? t.viewProject : t.visitSite}
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 </Button>
