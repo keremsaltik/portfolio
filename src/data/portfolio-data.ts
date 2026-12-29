@@ -1,15 +1,15 @@
 export const DATA = {
   name: "Kerem SALTIK",
   initials: "KS",
-  title: "Software Engineer | Full-Stack & Systems",
+  title: "iOS & Full-Stack Yazılım Mühendisi",
+  titleEn: "iOS & Full-Stack Software Engineer",
   location: "İstanbul, Türkiye",
   about:
-    "Güvenli, yüksek performanslı web sistemleri ve kurumsal çözümler geliştiren yazılım mühendisi. Kriptografik veri güvenliği, full-stack mimariler ve kurumsal ERP süreçleri üzerine odaklanıyorum. Ayrıca akademik düzeyde yapay zeka ve şifreleme teknolojileri üzerine araştırmalar yürütüyorum.",
+    "Yazılım Mühendisliği mezunuyum. Swift ve SwiftUI ile native iOS uygulamaları geliştiriyorum. Web ve backend tarafında da çalışıyorum.",
   aboutEn:
-    "Software engineer building secure, high-performance web systems and enterprise solutions. I focus on cryptographic data security, full-stack architectures, and enterprise ERP processes. I also conduct academic research on artificial intelligence and encryption technologies.",
+    "I am a Software Engineering graduate. I build native iOS apps with Swift and SwiftUI. I also work on web and backend development.",
   contact: {
     email: "keremsaltikbusiness@gmail.com",
-    tel: "+90 535 398 77 93",
     social: {
       github: {
         name: "GitHub",

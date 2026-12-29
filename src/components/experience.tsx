@@ -13,7 +13,15 @@ export function Experience({ items, lang }: { items: any[]; lang: Language }) {
 
   if (!items || items.length === 0) return null;
 
-  const filteredItems = items.filter((item) => item.type === filter);
+  // Sertifikaların panelde alanı olmadığı için çeviri dosyasından gelir
+  const certificates = t.certificates.map((certificate) => ({
+    title: certificate.title,
+    subtitle: certificate.issuer,
+    period: certificate.period,
+    technologies: [t.certificate],
+    type: "education",
+  }));
+  const filteredItems = [...items, ...certificates].filter((item) => item.type === filter);
 
   return (
     <section id="experience" className="w-full py-12 scroll-mt-20">
@@ -94,9 +102,11 @@ export function Experience({ items, lang }: { items: any[]; lang: Language }) {
                   </span>
                 </div>
 
-                <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed mb-4">
-                  {item.description}
-                </p>
+                {item.description && (
+                  <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed mb-4">
+                    {item.description}
+                  </p>
+                )}
 
                 {item.technologies && item.technologies.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-3 border-t border-zinc-100 dark:border-zinc-800/60">

@@ -43,11 +43,11 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
         cv_url: lang === "tr" ? p.cv_url_tr || p.cv_url : p.cv_url_en || p.cv_url_tr || p.cv_url,
         isAvailable: p.is_available ?? true,
         statusText: (lang === "tr" ? p.status_tr : p.status_en) || status,
-        metaTitle: localizeText(p.meta_title || "Kerem SALTIK | Software Engineer", lang),
+        metaTitle: localizeText(p.meta_title, lang) || `${p.name} | ${lang === "tr" ? DATA.title : DATA.titleEn}`,
       }
     : {
         name: DATA.name,
-        title: localizeText(DATA.title, lang),
+        title: lang === "tr" ? DATA.title : DATA.titleEn,
         about: lang === "tr" ? DATA.about : DATA.aboutEn,
         email: DATA.contact.email,
         github: DATA.contact.social.github.url,
@@ -55,7 +55,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
         cv_url: "#",
         isAvailable: true,
         statusText: status,
-        metaTitle: localizeText("Kerem SALTIK | Software Engineer", lang),
+        metaTitle: `${DATA.name} | ${lang === "tr" ? DATA.title : DATA.titleEn}`,
       };
 
   const localizeTags = (tags: string[] | null) => (tags || []).map((tag) => localizeText(tag, lang));

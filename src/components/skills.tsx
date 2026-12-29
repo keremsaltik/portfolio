@@ -10,6 +10,7 @@ import {
   Cpu, 
   Building2, 
   Cloud, 
+  Languages, 
   Sparkles, 
   Wrench 
 } from "lucide-react";
@@ -32,8 +33,11 @@ function getCategoryIcon(category: string) {
   if (cat.includes("web") || cat.includes("full-stack") || cat.includes("frontend")) {
     return <Code2 className="w-5 h-5 text-blue-500 dark:text-blue-400" />;
   }
-  if (cat.includes("veritabanı") || cat.includes("database") || cat.includes("kurumsal")) {
+  if (cat.includes("veritabanı") || cat.includes("database") || cat.includes("backend")) {
     return <Database className="w-5 h-5 text-teal-500 dark:text-teal-400" />;
+  }
+  if (cat.includes("kurumsal") || cat.includes("enterprise")) {
+    return <Building2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />;
   }
   if (cat.includes("güvenlik") || cat.includes("security") || cat.includes("sistem") || cat.includes("kripto")) {
     return <ShieldCheck className="w-5 h-5 text-rose-500 dark:text-rose-400" />;
@@ -41,11 +45,16 @@ function getCategoryIcon(category: string) {
   if (cat.includes("mobil") || cat.includes("ios") || cat.includes("swift") || cat.includes("flutter")) {
     return <Smartphone className="w-5 h-5 text-purple-500 dark:text-purple-400" />;
   }
+  if (cat.includes("diller") || cat.includes("languages")) {
+    return <Languages className="w-5 h-5 text-indigo-500 dark:text-indigo-400" />;
+  }
   return <Wrench className="w-5 h-5 text-zinc-400" />;
 }
 
 export function Skills({ skills, lang }: { skills: any[]; lang: Language }) {
   const t = translations[lang].skills;
+  // Diller panelde iki dilli girilemediği için çeviri dosyasından gelir
+  const groups = [...skills, { category: t.languages.title, items: t.languages.items }];
 
   return (
     <section id="skills" className="w-full py-12 scroll-mt-20">
@@ -63,7 +72,7 @@ export function Skills({ skills, lang }: { skills: any[]; lang: Language }) {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {skills.map((skillGroup, index) => (
+        {groups.map((skillGroup, index) => (
           <motion.div
             key={skillGroup.id || skillGroup.category}
             initial={{ opacity: 0, y: 20 }}

@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { StructuredData } from "@/components/structured-data";
 import { supabase } from "@/lib/supabase";
+import { SITE_URL } from "@/lib/site";
 
 
 // Sayfayı dondurma, her istekte en güncel veriyi canlı çek
@@ -24,12 +25,12 @@ const geistMono = Geist_Mono({
 export async function generateMetadata(): Promise<Metadata> {
   const { data: profile } = await supabase.from("profile").select("*").maybeSingle();
 
-  const title = profile?.meta_title || "Kerem SALTIK | Software Engineer";
-  const description = profile?.meta_description || "Software Engineer specializing in Full-Stack, Enterprise Systems & Security.";
-  const keywords = profile?.keywords || ["Kerem Saltık", "Software Engineer", "Next.js", "PostgreSQL"];
+  const title = profile?.meta_title || "Kerem SALTIK | iOS & Full-Stack Software Engineer";
+  const description = profile?.meta_description || "Software Engineering graduate building native iOS apps, web and backend systems.";
+  const keywords = profile?.keywords || ["Kerem Saltık", "iOS Developer", "Software Engineer", "Swift", "Next.js"];
 
   return {
-    metadataBase: new URL("https://keremsaltik.dev"),
+    metadataBase: new URL(SITE_URL),
     title: {
       default: title,
       template: `%s | ${profile?.name || "Kerem SALTIK"}`,
@@ -42,16 +43,16 @@ export async function generateMetadata(): Promise<Metadata> {
       apple: "/icon.svg",
     },
     alternates: {
-      canonical: "https://keremsaltik.dev",
+      canonical: SITE_URL,
       languages: {
-        "tr-TR": "https://keremsaltik.dev/?lang=tr",
-        "en-US": "https://keremsaltik.dev/?lang=en",
+        "tr-TR": `${SITE_URL}/?lang=tr`,
+        "en-US": `${SITE_URL}/?lang=en`,
       },
     },
     openGraph: {
       type: "website",
       locale: "tr_TR",
-      url: "https://keremsaltik.dev",
+      url: SITE_URL,
       title: title,
       description: description,
       siteName: `${profile?.name || "Kerem Saltık"} Portfolio`,

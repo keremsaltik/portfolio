@@ -18,6 +18,7 @@ const tr = {
     description: "Detayları, mimari kararları ve ekranları incelemek için kartların üzerine tıklayın.",
     liveOnAppStore: "App Store'da Canlı",
     production: "Yayında / Git",
+    live: "Yayında",
     details: "Detaylar",
     screenshot: "Ekran",
     previousImage: "Önceki Görsel",
@@ -25,12 +26,14 @@ const tr = {
     preview: "Önizleme",
     appPlaceholder: "iOS Arayüzü & Ekran Görüntüleri",
     webPlaceholder: "Web Paneli & Mimari Akış",
+    sitePlaceholder: "Web Sitesi",
     decisions: "Teknik Mimari & Güvenlik Kararları",
     security: "Veri Güvenliği",
     architecture: "Sistem Mimarisi",
     technologies: "Kullanılan Teknolojiler",
     viewOnAppStore: "App Store'da İncele",
     viewProject: "Projeyi İncele / Git",
+    visitSite: "Siteyi Ziyaret Et",
   },
   experience: {
     badge: "Kariyer & Geçmiş",
@@ -38,7 +41,20 @@ const tr = {
     description:
       "Kurumsal ERP süreçlerinden tam yığın mobil sistemlere ve mühendislik eğitimime uzanan yolculuk.",
     work: "İş & Stajlar",
-    education: "Eğitim Dereceleri",
+    education: "Eğitim & Sertifikalar",
+    certificate: "Sertifika",
+    certificates: [
+      {
+        title: "Veri Analizi Okulu: Yapay Zeka Modülü",
+        issuer: "Marmara Üniversitesi koordinasyonunda",
+        period: "Ekim 2025 - Haziran 2026",
+      },
+      {
+        title: "Application Development with Swift",
+        issuer: "Udemy",
+        period: "Ağustos 2025",
+      },
+    ],
   },
   publications: {
     badge: "Ar-Ge & Literatür",
@@ -55,6 +71,7 @@ const tr = {
     title: "Mühendislik Cephaneliği",
     description:
       "Fikirleri güvenli, ölçeklenebilir ve sağlam ürünlere dönüştürürken kullandığım modern teknolojiler.",
+    languages: { title: "Diller", items: ["İngilizce (B1)"] },
   },
   footer: {
     available: {
@@ -108,6 +125,7 @@ const en: Translations = {
     description: "Click on any project to explore engineering architecture, security, and live previews.",
     liveOnAppStore: "Live on App Store",
     production: "Production / Git",
+    live: "Live",
     details: "Details",
     screenshot: "Screenshot",
     previousImage: "Previous Image",
@@ -115,12 +133,14 @@ const en: Translations = {
     preview: "Preview",
     appPlaceholder: "iOS Native UI & Screenshots",
     webPlaceholder: "Web Dashboard & Architecture Flow",
+    sitePlaceholder: "Website",
     decisions: "Architecture & Security Decisions",
     security: "Data Security",
     architecture: "System Architecture",
     technologies: "Tech Stack",
     viewOnAppStore: "View on App Store",
     viewProject: "View Project / Source",
+    visitSite: "Visit Website",
   },
   experience: {
     badge: "Career & Background",
@@ -128,7 +148,20 @@ const en: Translations = {
     description:
       "Professional engineering journey across enterprise ERP environments, full-stack systems, and academia.",
     work: "Experience & Internships",
-    education: "Education",
+    education: "Education & Certificates",
+    certificate: "Certificate",
+    certificates: [
+      {
+        title: "Data Analysis School: Artificial Intelligence Module",
+        issuer: "Coordinated by Marmara University",
+        period: "October 2025 - June 2026",
+      },
+      {
+        title: "Application Development with Swift",
+        issuer: "Udemy",
+        period: "August 2025",
+      },
+    ],
   },
   publications: {
     badge: "R&D & Research",
@@ -144,6 +177,7 @@ const en: Translations = {
     title: "Engineering Arsenal",
     description:
       "Core technologies applied across web architectures, systems engineering, cryptography, and databases.",
+    languages: { title: "Languages", items: ["English (B1)"] },
   },
   footer: {
     available: {
@@ -201,7 +235,7 @@ const contentText: Record<Language, Record<string, string>> = {
     "REST API powered by Swift Vapor with Fluent ORM and PostgreSQL relational management.":
       "Swift Vapor ile geliştirilen, Fluent ORM ve PostgreSQL ile ilişkisel veri yönetimi sağlayan REST API.",
     "High-security session management integrated with JWT and Bcrypt token encryption.":
-      "JWT ve Bcrypt token şifrelemesiyle bütünleşik, yüksek güvenlikli oturum yönetimi.",
+      "Parolalar Bcrypt ile hash'lenerek saklanır, oturumlar JWT ile doğrulanır.",
 
     // Eğitim açıklamaları
     "Not Ortalaması: 3.26 / 4.00":

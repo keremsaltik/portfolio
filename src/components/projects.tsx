@@ -15,6 +15,9 @@ import { ArrowUpRight, Sparkles, ExternalLink, Cpu, Shield, Layers, ChevronLeft,
 import { motion } from "framer-motion";
 import { translations, type Language } from "@/lib/i18n";
 
+// Linki GitHub deposu olmayan projeler canlı site olarak etiketlenir
+const isSourceLink = (link?: string) => !link || link.includes("github.com");
+
 export function Projects({ projects, lang }: { projects: any[]; lang: Language }) {
   const t = translations[lang].projects;
   const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -71,7 +74,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: Language }
                     </Badge>
                   ) : (
                     <Badge variant="outline" className="border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/80 text-zinc-600 dark:text-zinc-400 text-xs">
-                      {t.production}
+                      {isSourceLink(project.link) ? t.production : t.live}
                     </Badge>
                   )}
                 </div>
@@ -208,7 +211,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: Language }
                     <ImageIcon className="w-7 h-7 text-zinc-500" />
                   </div>
                   <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                    {selectedProject.isLiveAppStore ? t.appPlaceholder : t.webPlaceholder}
+                    {selectedProject.isLiveAppStore ? t.appPlaceholder : isSourceLink(selectedProject.link) ? t.webPlaceholder : t.sitePlaceholder}
                   </p>
                 </div>
               )}
@@ -272,7 +275,7 @@ export function Projects({ projects, lang }: { projects: any[]; lang: Language }
                   <a href={selectedProject.link} target="_blank" rel="noreferrer">
                     {selectedProject.isLiveAppStore 
                       ? t.viewOnAppStore
-                      : t.viewProject}
+                      : isSourceLink(selectedProject.link) ? t.viewProject : t.visitSite}
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 </Button>
