@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { DATA } from "@/data/portfolio-data";
-import { Language, localizeDate, localizeText, pickText, translations } from "@/lib/i18n";
+import { Language, localizeDate, pickText, translations } from "@/lib/i18n";
 
 // Veri dilden bağımsız olarak bir kez çekilir; dil seçimi localizePortfolio içinde uygulanır.
 export async function getPortfolioRows() {
@@ -43,7 +43,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
         cv_url: lang === "tr" ? p.cv_url_tr || p.cv_url : p.cv_url_en || p.cv_url_tr || p.cv_url,
         isAvailable: p.is_available ?? true,
         statusText: (lang === "tr" ? p.status_tr : p.status_en) || status,
-        metaTitle: localizeText(p.meta_title, lang) || `${p.name} | ${lang === "tr" ? DATA.title : DATA.titleEn}`,
+        metaTitle: p.meta_title || `${p.name} | ${lang === "tr" ? DATA.title : DATA.titleEn}`,
       }
     : {
         name: DATA.name,
@@ -58,8 +58,6 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
         metaTitle: `${DATA.name} | ${lang === "tr" ? DATA.title : DATA.titleEn}`,
       };
 
-  const localizeTags = (tags: string[] | null) => (tags || []).map((tag) => localizeText(tag, lang));
-
   return {
     profile,
     projects: rows.projects.map((project) => ({
@@ -67,7 +65,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
       title: project.title,
       subtitle: pickText(project.subtitle_tr, project.subtitle_en, lang),
       description: pickText(project.description_tr, project.description_en, lang),
-      technologies: localizeTags(project.technologies),
+      technologies: project.technologies || [],
       link: project.link,
       isLiveAppStore: project.is_live_app_store,
       imageUrl: project.image_url,
@@ -86,7 +84,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
     skills: rows.skills.map((skill) => ({
       id: skill.id,
       category: pickText(skill.category_tr, skill.category_en, lang),
-      items: localizeTags(skill.items),
+      items: skill.items || [],
       icon: skill.icon || "code",
     })),
     experience: rows.experience.map((item) => ({
@@ -95,7 +93,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
       subtitle: pickText(item.subtitle_tr, item.subtitle_en, lang),
       period: localizeDate(item.period, lang),
       description: pickText(item.description_tr, item.description_en, lang),
-      technologies: localizeTags(item.technologies),
+      technologies: item.technologies || [],
       type: item.type,
     })),
   };
