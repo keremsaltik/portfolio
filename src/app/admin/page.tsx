@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { checkCvFile, newCvPath } from "@/lib/cv";
+import type { Language } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,6 +66,10 @@ export default function AdminPage() {
   // Dile Özel CV İçin "Aynı CV'yi Kullan" Kontrolü
   const [sameCv, setSameCv] = useState(true);
 
+  // CV Yükleme Durumu
+  const [uploadingCv, setUploadingCv] = useState<Language | null>(null);
+  const [cvMessage, setCvMessage] = useState<{ lang: Language; text: string; isError: boolean } | null>(null);
+
   // Yeni Yayın Form State
   const [newPublication, setNewPublication] = useState({
     title: "",
@@ -76,17 +82,26 @@ export default function AdminPage() {
     link: "",
   });
 
+  // Supabase sekmeye her dönüşte oturum olayı gönderir. Aynı kullanıcı için veriyi
+  // yeniden okumak formdaki kaydedilmemiş değişiklikleri silerdi.
+  const loadedUserId = useRef<string | null>(null);
+
   // Load Session
   useEffect(() => {
+    const loadOnce = (userId: string | undefined) => {
+      if (userId && userId !== loadedUserId.current) loadAllData();
+      loadedUserId.current = userId ?? null;
+    };
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      if (session) loadAllData();
+      loadOnce(session?.user.id);
       setLoading(false);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) loadAllData();
+      loadOnce(session?.user.id);
     });
 
     return () => subscription.unsubscribe();
@@ -196,6 +211,67 @@ export default function AdminPage() {
 
     setUploadingImage(false);
   };
+
+  // --- CV (PDF) YÜKLEME (SUPABASE STORAGE) ---
+  const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>, lang: Language) => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    setUploadingCv(lang);
+    setCvMessage(null);
+    try {
+      const fileError = await checkCvFile(file);
+      if (fileError) throw new Error(fileError);
+
+      const { data: auth } = await supabase.auth.getSession();
+      if (!auth.session) throw new Error("Oturumunuz kapanmış. Yeniden giriş yapın.");
+
+      const filePath = newCvPath(lang);
+      const { error } = await supabase.storage
+        .from("portfolio")
+        .upload(filePath, file, { contentType: "application/pdf" });
+      if (error) throw new Error(`Dosya yüklenemedi: ${error.message}`);
+
+      const url = supabase.storage.from("portfolio").getPublicUrl(filePath).data.publicUrl;
+      setProfile((current: object) =>
+        sameCv
+          ? { ...current, cv_url: url, cv_url_tr: url, cv_url_en: url }
+          : { ...current, [`cv_url_${lang}`]: url }
+      );
+      setCvMessage({ lang, text: "Yüklendi. Yayına almak için \"Değişiklikleri Kaydet\"e basın.", isError: false });
+    } catch (error) {
+      setCvMessage({ lang, text: error instanceof Error ? error.message : "Dosya yüklenemedi.", isError: true });
+    } finally {
+      input.value = ""; // aynı dosya yeniden seçilebilsin
+      setUploadingCv(null);
+    }
+  };
+
+  const renderCvUpload = (lang: Language, label: string) => (
+    <div className="mt-2 space-y-1.5">
+      <label className={uploadingCv ? "cursor-wait" : "cursor-pointer"}>
+        <span className="inline-flex items-center justify-center px-4 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs sm:text-sm font-bold text-white transition-colors gap-2 shadow-md">
+          <Upload className="w-4 h-4" />
+          {uploadingCv === lang ? "Yükleniyor..." : label}
+        </span>
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          aria-label={label}
+          onChange={(e) => handleCvUpload(e, lang)}
+          className="sr-only"
+          disabled={uploadingCv !== null}
+        />
+      </label>
+      <p className="text-xs text-zinc-400">Yalnızca PDF, en fazla 5 MB.</p>
+      {cvMessage?.lang === lang && (
+        <p role="status" className={`text-xs font-semibold ${cvMessage.isError ? "text-red-400" : "text-emerald-400"}`}>
+          {cvMessage.text}
+        </p>
+      )}
+    </div>
+  );
 
   // --- PROFİL, ÇALIŞMA DURUMU & CV KAYDETME ---
   const handleSaveProfile = async () => {
@@ -1010,7 +1086,7 @@ export default function AdminPage() {
                     <h2 className="text-2xl font-bold text-zinc-100">Profil & Arama Motoru (SEO / AEO)</h2>
                     <p className="text-xs text-zinc-400 mt-1">Google/ChatGPT başlıklarını ve dile duyarlı CV linklerini yönetin.</p>
                   </div>
-                  <Button onClick={handleSaveProfile} className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 gap-2 text-sm font-bold h-11 px-5 rounded-xl">
+                  <Button onClick={handleSaveProfile} disabled={uploadingCv !== null} className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 gap-2 text-sm font-bold h-11 px-5 rounded-xl">
                     <Save className="w-4 h-4" /> Değişiklikleri Kaydet
                   </Button>
                 </div>
@@ -1084,33 +1160,36 @@ export default function AdminPage() {
 
                     {sameCv ? (
                       <div>
-                        <label className="text-xs font-semibold text-zinc-300 block mb-1">Genel CV Linki (Google Docs /export?format=pdf)</label>
+                        <label className="text-xs font-semibold text-zinc-300 block mb-1">Genel CV Linki</label>
                         <Input
                           value={profile.cv_url_tr || profile.cv_url || ""}
                           onChange={(e) => setProfile({ ...profile, cv_url_tr: e.target.value, cv_url_en: e.target.value, cv_url: e.target.value })}
                           placeholder="https://docs.google.com/.../export?format=pdf"
                           className="bg-zinc-950 border-blue-900 text-zinc-100 h-11 text-sm font-mono"
                         />
+                        {renderCvUpload("tr", "CV PDF'i Yükle")}
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="text-xs font-semibold text-blue-400 block mb-1">Türkçe CV Linki (Google Docs PDF)</label>
+                          <label className="text-xs font-semibold text-blue-400 block mb-1">Türkçe CV Linki</label>
                           <Input
                             value={profile.cv_url_tr || ""}
                             onChange={(e) => setProfile({ ...profile, cv_url_tr: e.target.value })}
                             placeholder="Türkçe CV Linki..."
                             className="bg-zinc-950 border-zinc-700 text-zinc-100 h-11 text-sm font-mono"
                           />
+                          {renderCvUpload("tr", "Türkçe CV Yükle (PDF)")}
                         </div>
                         <div>
-                          <label className="text-xs font-semibold text-purple-400 block mb-1">İngilizce CV Linki (Google Docs PDF)</label>
+                          <label className="text-xs font-semibold text-purple-400 block mb-1">İngilizce CV Linki</label>
                           <Input
                             value={profile.cv_url_en || ""}
                             onChange={(e) => setProfile({ ...profile, cv_url_en: e.target.value })}
                             placeholder="İngilizce CV Linki..."
                             className="bg-zinc-950 border-zinc-700 text-zinc-100 h-11 text-sm font-mono"
                           />
+                          {renderCvUpload("en", "İngilizce CV Yükle (PDF)")}
                         </div>
                       </div>
                     )}
