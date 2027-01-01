@@ -1,0 +1,54 @@
+/* Yalnızca panel. Kurallar .admin'e bağlı olduğu için ana siteyi etkilemez. */
+
+/* Ana siteyle aynı ölçek: 1536px'e kadar 16px, 1920'de 18.4px, 2560'ta 22.4px */
+html:has(.admin) {
+  font-size: clamp(1rem, 0.4rem + 0.625vw, 1.4rem);
+}
+
+.admin-main {
+  max-width: clamp(64rem, 72vw, 90rem);
+  overflow-wrap: anywhere;
+}
+
+/* Dar ekranda iki satıra inen sekme adı */
+.admin nav button {
+  text-align: left;
+}
+.admin nav svg {
+  flex-shrink: 0;
+}
+
+/* Telefon, tablet ve dokunmatik ekran: parmakla rahat basılsın */
+@media (max-width: 63.99rem), (pointer: coarse) {
+  .admin :is(button, select, a[data-slot="button"], label:has(> input)) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+/* 16px'ten küçük alanlara dokununca iPhone sayfayı yakınlaştırıp yana kaydırıyor */
+@media (max-width: 47.99rem) {
+  .admin :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+}
+
+/* Netlify rozeti sağ altta sabit duruyor (64px yüksek). Varsa o şerit boş bırakılır,
+   içerik altından kayıp düğmelerin üstü kapanmaz. Rozet kalkarsa şerit de kalkar. */
+html:has(.admin):has(#nl-badge-frame) {
+  scroll-padding-bottom: 5rem;
+}
+body:has(#nl-badge-frame) .admin {
+  padding-bottom: 5rem;
+}
+body:has(#nl-badge-frame) .admin::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 40;
+  height: 4rem;
+  background: var(--color-zinc-950);
+}
+body:has(#nl-badge-frame) .admin-panel::after {
+  border-top: 1px solid var(--color-zinc-800);
+}
