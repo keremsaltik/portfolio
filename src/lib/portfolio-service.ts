@@ -19,8 +19,6 @@ export interface ProfileRow {
   cv_url_tr?: Text;
   cv_url_en?: Text;
   is_available?: boolean | null;
-  status_tr?: Text;
-  status_en?: Text;
   meta_title?: Text;
   meta_description?: Text;
   keywords?: string[] | null;
