@@ -5,8 +5,8 @@ import type { PortfolioRows } from "@/lib/portfolio-service";
 export const FALLBACK_ROWS: PortfolioRows = {
   profile: {
     name: "Kerem Saltık",
-    title_tr: "iOS & Full-Stack Yazılım Mühendisi",
-    title_en: "iOS & Full-Stack Software Engineer",
+    title_tr: "iOS Yazılım Mühendisi",
+    title_en: "iOS Software Engineer",
     about_tr:
       "Swift ve SwiftUI ile native iOS uygulamaları geliştiriyorum. Web ve backend tarafında da çalışıyorum.",
     about_en:
