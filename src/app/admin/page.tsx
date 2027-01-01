@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { checkCvFile, newCvPath } from "@/lib/cv";
 import type { Language } from "@/lib/i18n";
 import { CvInfo } from "@/components/admin/cv-info";
+import "./admin.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -551,7 +552,7 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center">
+      <div className="admin min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-100" />
       </div>
     );
@@ -560,7 +561,7 @@ export default function AdminPage() {
   // --- LOGIN EKRANI ---
   if (!session) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4 sm:p-6">
+      <div className="admin min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md bg-zinc-900 border border-zinc-700/80 rounded-3xl p-6 sm:p-8 shadow-2xl">
           <div className="text-center pb-6">
             <div className="mx-auto w-12 h-12 rounded-2xl bg-zinc-800 border border-zinc-700 flex items-center justify-center mb-4">
@@ -616,7 +617,7 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row">
+    <div className="admin admin-panel min-h-screen bg-zinc-950 text-zinc-100 flex flex-col md:flex-row">
       
       {/* SOL MENÜ */}
       <aside className="w-full md:w-64 border-b md:border-b-0 md:border-r border-zinc-800 bg-zinc-900/90 shrink-0 p-4 sm:p-5 flex flex-col justify-between">
@@ -634,17 +635,17 @@ export default function AdminPage() {
 
             <div className="md:hidden flex items-center gap-2">
               <Button asChild variant="outline" size="sm" className="border-zinc-700 bg-zinc-800 text-xs h-8">
-                <Link href="/" target="_blank">
-                  <ExternalLink className="w-3.5 h-3.5" />
+                <Link href="/" target="_blank" aria-label="Canlı siteyi gör">
+                  <ExternalLink className="w-4 h-4" />
                 </Link>
               </Button>
-              <Button onClick={handleLogout} variant="ghost" size="sm" className="text-red-400 text-xs h-8">
+              <Button onClick={handleLogout} variant="ghost" size="sm" aria-label="Çıkış yap" className="text-red-400 text-xs h-8">
                 <LogOut className="w-4 h-4" />
               </Button>
             </div>
           </div>
 
-          <nav className="flex md:flex-col gap-1.5 overflow-x-auto pb-1 md:pb-0 scrollbar-none">
+          <nav className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5">
             <button
               onClick={() => { setActiveTab("projects"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
@@ -741,18 +742,18 @@ export default function AdminPage() {
       </aside>
 
       {/* ANA İÇERİK ALANI */}
-      <main className="flex-1 p-4 sm:p-8 md:p-10 max-w-5xl overflow-y-auto">
+      <main className="admin-main flex-1 min-w-0 p-4 sm:p-8 lg:p-10">
 
         {/* 1. PROJE DÜZENLEME EKRANI (PC'DEN YÜKLEME VE GALERİ ÖNİZLEMESİ) */}
         {editingProject ? (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
               <Button onClick={() => setEditingProject(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
                 <ArrowLeft className="w-4 h-4" /> Projeler Listesine Dön
               </Button>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSaveProjectForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md">
+                <Button onClick={handleSaveProjectForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                   <Save className="w-4 h-4" /> Değişiklikleri Kaydet
                 </Button>
               </div>
@@ -761,8 +762,8 @@ export default function AdminPage() {
             <div className="bg-zinc-900 border border-zinc-700/80 rounded-3xl p-5 sm:p-8 space-y-8 shadow-xl">
               <h2 className="text-2xl font-bold text-zinc-100">{editingProject.id ? `Projeyi Düzenle: ${editingProject.title}` : "Yeni Proje Ekle"}</h2>
               <form onSubmit={handleSaveProjectForm} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                  <div className="md:col-span-2">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+                  <div className="lg:col-span-2">
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Proje Başlığı</label>
                     <Input value={editingProject.title || ""} onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
                   </div>
@@ -776,7 +777,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (Türkçe)</label>
                     <Textarea rows={3} value={editingProject.description_tr || ""} onChange={(e) => setEditingProject({ ...editingProject, description_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" required />
@@ -789,7 +790,7 @@ export default function AdminPage() {
 
                 {/* GALERİ YÖNETİCİSİ & PC'DEN DOSYA YÜKLEME */}
                 <div className="space-y-3 pt-2">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block">
                         Proje Görselleri Galerisi ({getProjectImages(editingProject.image_url).length})
@@ -808,7 +809,7 @@ export default function AdminPage() {
 
                   {/* Yüklenen Fotoğrafların Küçük Önizleme Kartları ve Sil Butonları */}
                   {getProjectImages(editingProject.image_url).length > 0 ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3 p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl">
                       {getProjectImages(editingProject.image_url).map((imgUrl, imgIdx) => (
                         <div key={imgIdx} className="relative group rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 aspect-video shadow-sm">
                           <img src={imgUrl} alt="Proje Ekranı" className="w-full h-full object-cover" />
@@ -830,7 +831,7 @@ export default function AdminPage() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Teknolojiler (Virgülle)</label>
                     <Input value={Array.isArray(editingProject.technologies) ? editingProject.technologies.join(", ") : editingProject.technologies || ""} onChange={(e) => setEditingProject({ ...editingProject, technologies: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm font-mono" required />
@@ -841,7 +842,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Sistem Mimarisi (Türkçe)</label>
                     <Textarea rows={3} value={editingProject.architecture_tr || ""} onChange={(e) => setEditingProject({ ...editingProject, architecture_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
@@ -852,7 +853,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Veri Güvenliği (Türkçe)</label>
                     <Textarea rows={3} value={editingProject.security_tr || ""} onChange={(e) => setEditingProject({ ...editingProject, security_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
@@ -863,7 +864,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-4 border-t border-zinc-800">
                   <label className="flex items-center gap-2 text-sm text-zinc-200 cursor-pointer">
                     <input type="checkbox" checked={editingProject.is_live_app_store || false} onChange={(e) => setEditingProject({ ...editingProject, is_live_app_store: e.target.checked })} className="w-5 h-5 rounded border-zinc-700 bg-zinc-800" />
                     App Store Rozeti Ekle
@@ -879,13 +880,13 @@ export default function AdminPage() {
         ) : editingExperience ? (
           /* 2. DENEYİM / EĞİTİM DÜZENLEME EKRANI */
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
               <Button onClick={() => setEditingExperience(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
                 <ArrowLeft className="w-4 h-4" /> Deneyim Listesine Dön
               </Button>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSaveExperienceForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md">
+                <Button onClick={handleSaveExperienceForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                   <Save className="w-4 h-4" /> Değişiklikleri Kaydet
                 </Button>
               </div>
@@ -897,7 +898,7 @@ export default function AdminPage() {
               </h2>
 
               <form onSubmit={handleSaveExperienceForm} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Şirket veya Üniversite Adı</label>
                     <Input value={editingExperience.title || ""} onChange={(e) => setEditingExperience({ ...editingExperience, title: e.target.value })} placeholder="Örn: Ainos veya Beykent Üniversitesi" className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
@@ -915,7 +916,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Pozisyon / Derece (Türkçe)</label>
                     <Input value={editingExperience.subtitle_tr || ""} onChange={(e) => setEditingExperience({ ...editingExperience, subtitle_tr: e.target.value })} placeholder="Yazılım Stajyeri (ERP)" className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
@@ -926,7 +927,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (Türkçe)</label>
                     <Textarea rows={3} value={editingExperience.description_tr || ""} onChange={(e) => setEditingExperience({ ...editingExperience, description_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" required />
@@ -952,13 +953,13 @@ export default function AdminPage() {
         ) : editingPublication ? (
           /* 3. YAYIN / MAKALE DÜZENLEME EKRANI */
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
               <Button onClick={() => setEditingPublication(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
                 <ArrowLeft className="w-4 h-4" /> Yayınlar Listesine Dön
               </Button>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSavePublicationForm} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md">
+                <Button onClick={handleSavePublicationForm} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                   <Save className="w-4 h-4" /> Yayını Kaydet
                 </Button>
               </div>
@@ -996,7 +997,7 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Geniş Özet (Türkçe)</label>
                     <Textarea rows={3} value={editingPublication.description_tr || ""} onChange={(e) => setEditingPublication({ ...editingPublication, description_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" required />
@@ -1025,21 +1026,21 @@ export default function AdminPage() {
             {/* PROJELER LİSTESİ */}
             {activeTab === "projects" && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Projeler Yönetimi</h2>
                     <p className="text-xs text-zinc-400 mt-1">Portfolyondaki projeleri sırala, düzenle veya yeni ekle.</p>
                   </div>
-                  <Button onClick={() => setEditingProject({})} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md">
+                  <Button onClick={() => setEditingProject({})} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Proje Ekle
                   </Button>
                 </div>
 
                 <div className="space-y-3">
                   {projects.map((p, index) => (
-                    <div key={p.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div key={p.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       <div>
-                        <div className="flex items-center gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span className="text-xs font-mono text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded">#{index + 1}</span>
                           <h4 className="font-bold text-base text-zinc-100">{p.title}</h4>
                           {p.is_live_app_store && <Badge className="bg-blue-950 text-blue-300 text-xs px-2 py-0.5 border-blue-800">App Store</Badge>}
@@ -1075,22 +1076,22 @@ export default function AdminPage() {
             {/* DENEYİM & EĞİTİM LİSTESİ */}
             {activeTab === "experience" && (
               <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Deneyim & Eğitim Yönetimi</h2>
                     <p className="text-xs text-zinc-400 mt-1">İş/staj geçmişinizi ve üniversite derecelerinizi ayrı ayrı yönetin.</p>
                   </div>
-                  <Button onClick={() => setEditingExperience({ type: expSubTab })} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-fit">
+                  <Button onClick={() => setEditingExperience({ type: expSubTab })} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> {expSubTab === "work" ? "Yeni İş / Staj Ekle" : "Yeni Eğitim Ekle"}
                   </Button>
                 </div>
 
-                <div className="flex items-center p-1 rounded-2xl bg-zinc-900 border border-zinc-800 w-fit">
-                  <button type="button" onClick={() => setExpSubTab("work")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "work" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
+                <div className="flex items-center p-1 rounded-2xl bg-zinc-900 border border-zinc-800 w-full sm:w-fit">
+                  <button type="button" onClick={() => setExpSubTab("work")} className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "work" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
                     <Briefcase className="w-4 h-4 text-blue-400" />
                     <span>İş & Stajlar ({experiences.filter((e) => e.type === "work").length})</span>
                   </button>
-                  <button type="button" onClick={() => setExpSubTab("education")} className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "education" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
+                  <button type="button" onClick={() => setExpSubTab("education")} className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "education" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
                     <GraduationCap className="w-4 h-4 text-purple-400" />
                     <span>Eğitim Dereceleri ({experiences.filter((e) => e.type === "education").length})</span>
                   </button>
@@ -1100,9 +1101,9 @@ export default function AdminPage() {
                   {experiences
                     .filter((e) => e.type === expSubTab)
                     .map((exp, index, currentList) => (
-                      <div key={exp.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div key={exp.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-mono text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded">#{index + 1}</span>
                             <h4 className="font-bold text-base text-zinc-100">{exp.title}</h4>
                             <Badge className={exp.type === "work" ? "bg-blue-950 text-blue-300 border-blue-800 text-xs" : "bg-purple-950 text-purple-300 border-purple-800 text-xs"}>
@@ -1136,18 +1137,18 @@ export default function AdminPage() {
             {/* PROFİL & SEO (DİLE ÖZEL CV YÖNETİMİ) */}
             {activeTab === "profile" && profile && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Profil & Arama Motoru (SEO / AEO)</h2>
                     <p className="text-xs text-zinc-400 mt-1">Google/ChatGPT başlıklarını ve Türkçe/İngilizce CV dosyalarını yönetin.</p>
                   </div>
-                  <Button onClick={handleSaveProfile} className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 gap-2 text-sm font-bold h-11 px-5 rounded-xl">
+                  <Button onClick={handleSaveProfile} className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 gap-2 text-sm font-bold h-11 px-5 rounded-xl w-full sm:w-fit">
                     <Save className="w-4 h-4" /> Değişiklikleri Kaydet
                   </Button>
                 </div>
 {/* ÇALIŞMA / FIRSAT DURUMU YÖNETİMİ */}
                   <div className="p-5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-4">
-                    <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                       <div>
                         <h4 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
                           <span className={`w-2.5 h-2.5 rounded-full ${profile.is_available ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
@@ -1167,7 +1168,7 @@ export default function AdminPage() {
                       </label>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div>
                         <label className="text-xs font-semibold text-blue-400 block mb-1">Durum Metni (Türkçe)</label>
                         <Input
@@ -1204,13 +1205,13 @@ export default function AdminPage() {
                       </div>
                       <p className="text-xs text-zinc-400 mt-1">Yalnızca PDF, en fazla 5 MB. Yüklenen CV hemen yayına alınır.</p>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {renderCvField("tr", "Türkçe CV", profile.cv_url_tr || profile.cv_url)}
                       {renderCvField("en", "İngilizce CV", profile.cv_url_en)}
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Ad Soyad</label>
                       <Input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
@@ -1229,7 +1230,7 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-zinc-800">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-zinc-800">
                     <div>
                       <label className="text-sm font-semibold text-blue-400 block mb-1.5">Unvan (Türkçe)</label>
                       <Input value={profile.title_tr} onChange={(e) => setProfile({ ...profile, title_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
@@ -1240,7 +1241,7 @@ export default function AdminPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-blue-400 block mb-1.5">Hakkında (Türkçe)</label>
                       <Textarea rows={4} value={profile.about_tr} onChange={(e) => setProfile({ ...profile, about_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
@@ -1255,7 +1256,7 @@ export default function AdminPage() {
                     <h3 className="text-base font-bold text-amber-400 flex items-center gap-2">
                       <Globe className="w-4 h-4" /> SEO / AEO Ayarları
                     </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div>
                         <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Meta Title</label>
                         <Input value={profile.meta_title} onChange={(e) => setProfile({ ...profile, meta_title: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
@@ -1277,21 +1278,21 @@ export default function AdminPage() {
             {/* YAYINLAR LİSTESİ */}
             {activeTab === "publications" && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Yayınlar ve Araştırmalar</h2>
                     <p className="text-xs text-zinc-400 mt-1">Akademik makalelerinizi düzenleyin, sıralayın veya yeni ekleyin.</p>
                   </div>
-                  <Button onClick={() => setEditingPublication({})} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md">
+                  <Button onClick={() => setEditingPublication({})} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Yayın Ekle
                   </Button>
                 </div>
 
                 <div className="space-y-3">
                   {publications.map((pub, index) => (
-                    <div key={pub.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div key={pub.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-mono text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded">#{index + 1}</span>
                           <h4 className="font-bold text-base text-zinc-100">{pub.title}</h4>
                         </div>
@@ -1321,20 +1322,20 @@ export default function AdminPage() {
             {/* YETENEKLER LİSTESİ */}
             {activeTab === "skills" && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between pb-4 border-b border-zinc-800">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Yetenek Grupları</h2>
                     <p className="text-xs text-zinc-400 mt-1">Kategorileri ve teknolojileri yönet.</p>
                   </div>
-                  <Button onClick={handleAddSkillCategory} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md">
+                  <Button onClick={handleAddSkillCategory} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Grup Ekle
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {skills.map((s) => (
                     <div key={s.id} className="bg-zinc-900 border border-zinc-700/80 rounded-2xl p-6 space-y-4 shadow-sm">
-                      <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                         <div>
                           <h4 className="text-lg font-bold text-zinc-100">{s.category_tr}</h4>
                           <span className="text-xs text-zinc-400 font-mono">{s.category_en}</span>
