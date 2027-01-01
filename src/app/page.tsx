@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getPortfolioRows, localizePortfolio } from "@/lib/portfolio-service";
+import { getImageRatios } from "@/lib/image-ratio";
 import { translations } from "@/lib/i18n";
 import { LANG_PARAM, toLanguage } from "@/lib/language";
 import { getRequestLanguage } from "@/lib/request-language";
@@ -59,6 +60,7 @@ export default async function Home() {
     await getPortfolioRows(),
     lang,
   );
+  const ratios = await getImageRatios(projects.flatMap((project) => project.images));
   const t = translations[lang];
 
   return (
@@ -69,7 +71,7 @@ export default async function Home() {
       <SiteHeader lang={lang} isAvailable={profile.isAvailable} />
       <main id="icerik" tabIndex={-1}>
         <Hero profile={profile} t={t} />
-        <Projects projects={projects} lang={lang} />
+        <Projects projects={projects} ratios={ratios} lang={lang} />
         <Background work={work} education={[...education, ...t.certificates.map((c) => ({ ...c, id: c.title }))]} t={t} />
         <Publications publications={publications} t={t.publications} />
         <Skills skills={skills} title={t.skills} />
