@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import type { Project } from "@/lib/portfolio-service";
+import type { ImageRatios } from "@/lib/image-ratio";
 import type { Language, Translations } from "@/lib/i18n";
 import { getProjectExtras } from "@/data/project-visuals";
 import { Gallery } from "./gallery";
@@ -9,6 +10,7 @@ import { ProjectVisual } from "./project-visual";
 
 interface Props {
   project: Project;
+  ratios: ImageRatios;
   tone: string;
   large: boolean;
   lang: Language;
@@ -24,7 +26,7 @@ function linkLabel(link: string | null, t: Translations["projects"]) {
   return t.visitSite;
 }
 
-export function ProjectCard({ project, tone, large, lang, t }: Props) {
+export function ProjectCard({ project, ratios, tone, large, lang, t }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const { visual, joinedShots } = getProjectExtras(project.title);
@@ -73,7 +75,7 @@ export function ProjectCard({ project, tone, large, lang, t }: Props) {
         <div id={panelId} className="panel card-panel" data-open={open || undefined}>
           {/* Görseller ancak ayrıntılar açılınca yüklenir */}
           {open && project.images.length > 0 && (
-            <Gallery images={project.images} title={project.title} portrait={project.isLiveAppStore} joined={joinedShots} t={t} />
+            <Gallery images={project.images} title={project.title} ratios={ratios} joined={joinedShots} t={t} />
           )}
           {details.length > 0 && (
             <div className="facts">

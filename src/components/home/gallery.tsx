@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { ImageRatios } from "@/lib/image-ratio";
 import type { Translations } from "@/lib/i18n";
 import { Icon } from "./icon";
 import { RemoteImage } from "./remote-image";
@@ -8,17 +9,26 @@ import { RemoteImage } from "./remote-image";
 interface Props {
   images: string[];
   title: string;
-  portrait: boolean;
+  ratios: ImageRatios;
   joined?: number[];
   t: Translations["projects"];
 }
 
 const EDGE = 4; // Kaydırma konumu kesirli olabildiği için pay
+const DEFAULT_RATIO = 9 / 19.5; // Oranı bilinmeyen görsel yüklenene kadar telefon ekranı sayılır
 
-export function Gallery({ images, title, portrait, joined = [], t }: Props) {
+/** home.css'teki .shot genişliğinin piksel karşılığı; tarayıcı uygun boyutta dosya seçsin diye */
+function shotSizes(ratio: number) {
+  const width = Math.min(640, 520 * ratio);
+  return `(max-width: 520px) 270px, (min-width: 1680px) ${Math.ceil(width * 1.4)}px, ${Math.ceil(width)}px`;
+}
+
+export function Gallery({ images, title, ratios, joined = [], t }: Props) {
   const strip = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(1);
   const [scrollable, setScrollable] = useState(images.length > 1);
+  // Sunucuda okunamayan oranlar (başka adresteki görseller) yüklenince tamamlanır
+  const [loadedRatios, setLoadedRatios] = useState<ImageRatios>({});
 
   const offsets = (el: HTMLElement) => {
     const items = Array.from(el.children) as HTMLElement[];
@@ -29,9 +39,13 @@ export function Gallery({ images, title, portrait, joined = [], t }: Props) {
   const update = () => {
     const el = strip.current;
     if (!el) return;
-    setScrollable(el.scrollWidth > el.clientWidth + EDGE);
-    const passed = offsets(el).filter((left) => left <= el.scrollLeft + el.children[0].clientWidth / 2).length;
-    setCurrent(atEnd(el) ? images.length : Math.max(1, passed));
+    const lefts = offsets(el);
+    const last = el.lastElementChild as HTMLElement;
+    const allVisible = lefts[lefts.length - 1] + last.offsetWidth <= el.clientWidth + EDGE;
+    setScrollable(!allVisible);
+    // Genişlikler farklı olabilir: sol kenara en yakın görsel sayılır
+    const distances = lefts.map((left) => Math.abs(left - el.scrollLeft));
+    setCurrent(atEnd(el) ? images.length : distances.indexOf(Math.min(...distances)) + 1);
   };
 
   useEffect(() => {
@@ -79,13 +93,25 @@ export function Gallery({ images, title, portrait, joined = [], t }: Props) {
       <div ref={strip} className="strip" tabIndex={0} role="region" aria-label={`${title}: ${t.screenshots}`} onScroll={update}>
         {images.map((src, i) => {
           const joins = [joined.includes(i + 1) && images[i + 1] && "joins-next", joined.includes(i) && "joins-previous"];
+          const ratio = ratios[src] ?? loadedRatios[src];
           return (
-            <div key={`${src}-${i}`} className={["shot", portrait ? "shot-portrait" : "shot-wide", ...joins].filter(Boolean).join(" ")}>
+            <div
+              key={`${src}-${i}`}
+              className={["shot", ...joins].filter(Boolean).join(" ")}
+              style={{ "--ratio": ratio ?? DEFAULT_RATIO } as CSSProperties}
+            >
               <RemoteImage
                 src={src}
                 alt={`${title} ${t.screenshot} ${i + 1}`}
                 fill
-                sizes={portrait ? "(min-width: 1680px) 330px, (min-width: 1124px) 236px, 210px" : "(min-width: 720px) 640px, 85vw"}
+                sizes={shotSizes(ratio ?? DEFAULT_RATIO)}
+                onLoad={
+                  ratio
+                    ? undefined
+                    : ({ currentTarget: { naturalWidth, naturalHeight } }) => {
+                        if (naturalHeight) setLoadedRatios((known) => ({ ...known, [src]: naturalWidth / naturalHeight }));
+                      }
+                }
               />
             </div>
           );
