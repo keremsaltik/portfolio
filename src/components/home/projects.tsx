@@ -1,5 +1,5 @@
 import type { Project } from "@/lib/portfolio-service";
-import type { ImageRatios } from "@/lib/image-ratio";
+import type { ImageRatios } from "@/lib/ratio";
 import { translations, type Language } from "@/lib/i18n";
 import { ProjectCard } from "./project-card";
 
@@ -15,7 +15,7 @@ interface Props {
 export function Projects({ projects, ratios, lang }: Props) {
   const t = translations[lang].projects;
   const card = (project: Project, index: number, large: boolean) => (
-    <ProjectCard key={project.id} project={project} ratios={ratios} tone={TONES[index % TONES.length]} large={large} lang={lang} t={t} />
+    <ProjectCard key={project.id} project={project} ratios={ratios} tone={TONES[index % TONES.length]} large={large} t={t} />
   );
   const small = projects.slice(LARGE_COUNT);
 

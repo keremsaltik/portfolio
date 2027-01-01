@@ -2,6 +2,10 @@
 
 export type Language = "tr" | "en";
 
+// Yıl aralığı satır sonunda bölünmesin. Bölünmez boşluk yetmez: tireden sonra satır
+// kırılabildiği için araya görünmeyen kelime birleştirici (U+2060) konur.
+const RANGE_DASH = "\u00a0-\u2060\u00a0";
+
 const tr = {
   code: "TR",
   skip: "İçeriğe geç",
@@ -29,7 +33,7 @@ const tr = {
   education: "Eğitim",
   gpa: "ortalama",
   // Sertifikalar için panelde iki dilli alan yok
-  certificates: [{ title: "Veri Analizi Okulu", detail: "Yapay Zeka Modülü, 2025\u00a0-\u00a02026" }],
+  certificates: [{ title: "Veri Analizi Okulu", detail: `Yapay Zeka Modülü, 2025${RANGE_DASH}2026` }],
   publications: {
     title: "Yayınlar",
     showAbstract: "Özeti oku",
@@ -74,7 +78,7 @@ const en: Translations = {
   experience: "Experience",
   education: "Education",
   gpa: "GPA",
-  certificates: [{ title: "Data Analysis School", detail: "Artificial Intelligence Module, 2025\u00a0-\u00a02026" }],
+  certificates: [{ title: "Data Analysis School", detail: `Artificial Intelligence Module, 2025${RANGE_DASH}2026` }],
   publications: {
     title: "Publications",
     showAbstract: "Read abstract",
@@ -131,5 +135,5 @@ export function localizeDate(text: string | null | undefined, lang: Language): s
   return result
     .replace(/\s*[–—]\s*/g, " - ")
     .replace(/^(\p{L}+) (\d{4}) - (\p{L}+) \2$/u, "$1 - $3 $2")
-    .replace(/(\d{4}) - (?=\d{4})/g, "$1\u00a0-\u00a0"); // yıl aralığı satır sonunda bölünmesin
+    .replace(/(\d{4})\s+-\s+(?=\S)/g, `$1${RANGE_DASH}`); // "2022 - 2025", "2025 - Günümüz"
 }

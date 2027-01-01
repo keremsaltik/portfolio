@@ -2,18 +2,17 @@
 
 import { useId, useState } from "react";
 import type { Project } from "@/lib/portfolio-service";
-import type { ImageRatios } from "@/lib/image-ratio";
-import type { Language, Translations } from "@/lib/i18n";
-import { getProjectExtras } from "@/data/project-visuals";
+import type { ImageRatios } from "@/lib/ratio";
+import type { Translations } from "@/lib/i18n";
+import { getJoinedShots } from "@/data/joined-shots";
+import { CardImage } from "./card-image";
 import { Gallery } from "./gallery";
-import { ProjectVisual } from "./project-visual";
 
 interface Props {
   project: Project;
   ratios: ImageRatios;
   tone: string;
   large: boolean;
-  lang: Language;
   t: Translations["projects"];
 }
 
@@ -26,10 +25,23 @@ function linkLabel(link: string | null, t: Translations["projects"]) {
   return t.visitSite;
 }
 
-export function ProjectCard({ project, ratios, tone, large, lang, t }: Props) {
+/** "Docura - Smart Archive": ad büyük, alt ad altında küçük. Tire yalnızca ekran okuyucu ve kopyalama için durur. */
+function CardTitle({ title }: { title: string }) {
+  const [, name, separator, subname] = title.match(/^(.*?\S)(\s+[-–—]\s+)(\S.*)$/) ?? [];
+  if (!name) return <h2>{title}</h2>;
+  return (
+    <h2>
+      {name}
+      <span className="sr-only">{separator}</span>
+      <span className="card-subname">{subname}</span>
+    </h2>
+  );
+}
+
+export function ProjectCard({ project, ratios, tone, large, t }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const { visual, joinedShots } = getProjectExtras(project.title);
+  const cover = large ? project.images[0] : undefined;
 
   // Alt başlık da "App Store'da yayında" diyorsa bir kez yazılır
   const badge = project.isLiveAppStore ? t.liveOnAppStore : "";
@@ -42,14 +54,13 @@ export function ProjectCard({ project, ratios, tone, large, lang, t }: Props) {
   ].filter((item) => item.text);
   const hasDetails = details.length > 0 || project.images.length > 0;
   const label = linkLabel(project.link, t);
-  const isPhone = large && visual?.kind === "phone";
 
   return (
-    <article className={`card reveal ${large ? "card-large" : "card-small"}${isPhone ? " has-phone" : ""}`} style={{ background: tone }}>
+    <article className={`card reveal ${large ? "card-large" : "card-small"}${cover ? " has-image" : ""}`} style={{ background: tone }}>
       <div className="card-top">
         <div className="card-text">
           {badge && <p className="card-badge">{badge}</p>}
-          <h2>{project.title}</h2>
+          <CardTitle title={project.title} />
           {subtitle && <p className="card-line">{subtitle}</p>}
           {project.description && <p className="card-about">{project.description}</p>}
           {!large && project.technologies && <p className="card-tech">{project.technologies}</p>}
@@ -68,14 +79,14 @@ export function ProjectCard({ project, ratios, tone, large, lang, t }: Props) {
             </div>
           )}
         </div>
-        {large && <ProjectVisual visual={visual} image={project.images[0]} lang={lang} />}
+        {cover && <CardImage src={cover} ratio={ratios[cover]} />}
       </div>
 
       {hasDetails && (
         <div id={panelId} className="panel card-panel" data-open={open || undefined}>
           {/* Görseller ancak ayrıntılar açılınca yüklenir */}
           {open && project.images.length > 0 && (
-            <Gallery images={project.images} title={project.title} ratios={ratios} joined={joinedShots} t={t} />
+            <Gallery images={project.images} title={project.title} ratios={ratios} joined={getJoinedShots(project.title)} t={t} />
           )}
           {details.length > 0 && (
             <div className="facts">
