@@ -24,12 +24,25 @@ export async function checkCvFile(file: File): Promise<string | null> {
 /**
  * Panelden yüklenen dosyalar dile uygun adla iner. Bağlantı başka alan adında olduğu için
  * <a download> işe yaramaz, adı Supabase'in download parametresi belirler.
- * Elle yazılan diğer bağlantılar değiştirilmez.
+ * Eskiden kaydedilmiş diğer bağlantılar (Google Docs) değiştirilmez.
  */
-export function cvDownloadUrl(url: string | null | undefined, lang: Language): string | null {
-  if (!url) return null;
+function cvDownloadUrl(url: string, lang: Language): string {
   if (!/^https?:\/\/[^/]+\/storage\/v1\/object\/public\//.test(url)) return url;
   const result = new URL(url);
   result.searchParams.set("download", CV_FILE_NAMES[lang]);
   return result.toString();
+}
+
+type CvFields = Partial<Record<"cv_url" | "cv_url_tr" | "cv_url_en", string | null>>;
+
+/** Sayfa dilindeki CV, yoksa diğer dildeki; ikisi de yoksa null. Dosya adı CV'nin kendi dilini gösterir. */
+export function pickCv(profile: CvFields, lang: Language): string | null {
+  // cv_url, dile göre ayrılmadan önceki alan; Türkçe CV'yi tutar
+  const urls = { tr: profile.cv_url_tr || profile.cv_url, en: profile.cv_url_en };
+  const order: Language[] = lang === "tr" ? ["tr", "en"] : ["en", "tr"];
+  for (const cvLang of order) {
+    const url = urls[cvLang];
+    if (url) return cvDownloadUrl(url, cvLang);
+  }
+  return null;
 }
