@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { supabase } from "@/lib/supabase";
 import { FALLBACK_ROWS } from "@/data/portfolio-data";
-import { cvDownloadUrl } from "@/lib/cv";
+import { pickCv } from "@/lib/cv";
 import { Language, localizeDate, pickText, translations } from "@/lib/i18n";
 
 type Text = string | null;
@@ -151,7 +151,7 @@ export function localizePortfolio(rows: PortfolioRows, lang: Language) {
       email: p.email,
       github: p.github_url || null,
       linkedin: p.linkedin_url || null,
-      resume: cvDownloadUrl(lang === "tr" ? p.cv_url_tr || p.cv_url : p.cv_url_en || p.cv_url_tr || p.cv_url, lang),
+      resume: pickCv(p, lang),
       isAvailable: p.is_available ?? true,
       metaTitle: p.meta_title || [p.name, title].filter(Boolean).join(" | "),
     },
