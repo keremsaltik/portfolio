@@ -7,7 +7,10 @@ import { checkCvFile, newCvPath } from "@/lib/cv";
 import { deleteRow, explainError, insertRow, nextSortOrder, saveOrder, updateRow } from "@/lib/admin-db";
 import { useLeaveGuard } from "@/lib/use-leave-guard";
 import type { Language } from "@/lib/i18n";
+import { COVER_PROJECT_COUNT } from "@/lib/site";
+import { findBrokenPair } from "@/data/joined-shots";
 import { CvInfo } from "@/components/admin/cv-info";
+import { ProjectImages } from "@/components/admin/project-images";
 import "./admin.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -318,15 +321,25 @@ export default function AdminPage() {
     return url.split(",").map((u) => u.trim()).filter(Boolean);
   };
 
-  const removeImageFromProject = (indexToRemove: number) => {
-    if (!editingProject) return;
-    const current = getProjectImages(editingProject.image_url);
-    const updated = current.filter((_, idx) => idx !== indexToRemove);
-    setEditingProject({
-      ...editingProject,
-      image_url: updated.join(", "),
-    });
-  };
+  const updateProjectImages = (update: (images: string[]) => string[]) =>
+    setEditingProject((current: Row) => ({
+      ...current,
+      image_url: update(getProjectImages(current.image_url)).join(", "),
+    }));
+
+  const projectImages = getProjectImages(editingProject?.image_url);
+  const projectIndex = projects.findIndex((p) => p.id === editingProject?.id);
+  // Yeni proje listenin sonuna eklenir
+  const hasCover = (projectIndex === -1 ? projects.length : projectIndex) < COVER_PROJECT_COUNT;
+
+  const brokenPair = editingProject
+    ? findBrokenPair(
+        { title: String(formStart.title ?? ""), images: getProjectImages(formStart.image_url as string | undefined) },
+        { title: editingProject.title ?? "", images: projectImages }
+      )
+    : null;
+  const pairWarning =
+    brokenPair && `Bu projenin ${brokenPair}. ve ${brokenPair + 1}. görseli sitede bitişik duruyor, tek bir resim gibi görünüyor. Bu değişiklik ikiliyi bozuyor.`;
 
   // --- PC'DEN FOTOĞRAF YÜKLEME (SUPABASE STORAGE) ---
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -350,10 +363,7 @@ export default function AdminPage() {
       } else {
         const url = supabase.storage.from("portfolio").getPublicUrl(filePath).data.publicUrl;
         // Yükleme sürerken forma yazılanlar korunur
-        setEditingProject((current: Row) => ({
-          ...current,
-          image_url: [...getProjectImages(current.image_url), url].join(", "),
-        }));
+        updateProjectImages((images) => [...images, url]);
       }
     }
 
@@ -486,6 +496,7 @@ export default function AdminPage() {
   // --- PROJE KAYDETME ---
   const handleSaveProject = (e: React.FormEvent) => {
     e.preventDefault();
+    if (pairWarning && !confirm(`${pairWarning} Yine de kaydedilsin mi?`)) return;
     saveForm("Proje", "projects", projects, setProjects, {
       title: editingProject.title,
       subtitle_tr: editingProject.subtitle_tr,
@@ -862,9 +873,14 @@ export default function AdminPage() {
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block">
-                        Proje Görselleri Galerisi ({getProjectImages(editingProject.image_url).length})
+                        Proje Görselleri Galerisi ({projectImages.length})
                       </label>
-                      <p className="text-xs text-zinc-400">Birden fazla görsel yükleyebilirsiniz; sitede dokunmatik galeri olarak açılacaktır.</p>
+                      <p className="text-xs text-zinc-200 mt-1">
+                        {hasCover
+                          ? "İlk görsel ana sayfadaki kartta kapak olarak görünür."
+                          : `Kapak yalnızca ilk ${COVER_PROJECT_COUNT} projede görünür. Bu projenin görselleri sitede "Detayları gör" ile açılan galeride, bu sırayla çıkar.`}
+                      </p>
+                      <p className="text-xs text-zinc-400 mt-1">Birden fazla görsel yükleyebilirsiniz; sitede dokunmatik galeri olarak açılacaktır.</p>
                     </div>
 
                     <label className="cursor-pointer shrink-0">
@@ -876,23 +892,14 @@ export default function AdminPage() {
                     </label>
                   </div>
 
-                  {/* Yüklenen Fotoğrafların Küçük Önizleme Kartları ve Sil Butonları */}
-                  {getProjectImages(editingProject.image_url).length > 0 ? (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 p-3.5 bg-zinc-950 border border-zinc-800 rounded-2xl">
-                      {getProjectImages(editingProject.image_url).map((imgUrl, imgIdx) => (
-                        <div key={imgIdx} className="relative group rounded-xl overflow-hidden border border-zinc-700 bg-zinc-900 aspect-video shadow-sm">
-                          <img src={imgUrl} alt="Proje Ekranı" className="w-full h-full object-cover" />
-                          <button
-                            type="button"
-                            onClick={() => removeImageFromProject(imgIdx)}
-                            className="absolute top-1.5 right-1.5 p-1 rounded-lg bg-red-600/90 hover:bg-red-600 text-white shadow-md transition-all opacity-90 hover:opacity-100"
-                            title="Bu görseli sil"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
+                  {pairWarning && (
+                    <p role="alert" className="p-3 rounded-xl bg-amber-950/60 border border-amber-700 text-amber-200 text-sm font-semibold">
+                      {pairWarning}
+                    </p>
+                  )}
+
+                  {projectImages.length > 0 ? (
+                    <ProjectImages images={projectImages} hasCover={hasCover} onChange={updateProjectImages} />
                   ) : (
                     <div className="p-5 border border-dashed border-zinc-800 rounded-2xl text-center text-xs text-zinc-500">
                       Henüz görsel yüklenmedi. Yukarıdaki butonla bilgisayarınızdan ekran görüntüleri ekleyebilirsiniz.
