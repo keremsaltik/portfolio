@@ -46,3 +46,30 @@ export function pickCv(profile: CvFields, lang: Language): string | null {
   }
   return null;
 }
+
+export interface CvInfo {
+  uploadedAt: Date | null;
+  title: string | null;
+}
+
+/** Yayındaki PDF'i okuyup yüklenme zamanını ve başlığını verir */
+export async function readCvInfo(url: string, signal: AbortSignal): Promise<CvInfo> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`CV okunamadı: ${response.status}`);
+
+  const modified = new Date(response.headers.get("last-modified") ?? "");
+  const bytes = await response.arrayBuffer();
+
+  let title: string | null = null;
+  try {
+    // Yalnızca panelde gerektiği için ayrı parça olarak yüklenir
+    const { PDFDocument } = await import("pdf-lib");
+    const pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    // Şifreli PDF'te başlık da şifrelidir, anlamsız karakter gösterilmesin
+    title = (!pdf.isEncrypted && pdf.getTitle()?.trim()) || null;
+  } catch {
+    // Başlık okunamasa da tarih gösterilir
+  }
+
+  return { uploadedAt: Number.isNaN(modified.getTime()) ? null : modified, title };
+}
