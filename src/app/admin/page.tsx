@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { checkCvFile, newCvPath } from "@/lib/cv";
+import { deleteRow, explainError, insertRow, nextSortOrder, saveOrder, updateRow } from "@/lib/admin-db";
+import { useLeaveGuard } from "@/lib/use-leave-guard";
 import type { Language } from "@/lib/i18n";
 import { CvInfo } from "@/components/admin/cv-info";
 import "./admin.css";
@@ -36,13 +38,31 @@ import {
 import Link from "next/link";
 
 const CV_SESSION_LOST = "Oturumun kapandı, CV yüklenmedi.";
+const FORM_ID = "admin-form";
+
+// Alanlar tabloya göre değişiyor
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Row = any;
+type Tab = "projects" | "experience" | "profile" | "publications" | "skills";
+
+// Sitede de eğitim dışındaki her kayıt iş/staj sayılıyor
+const experienceType = (row: { type?: string }) => (row.type === "education" ? "education" : "work");
+
+const splitList = (value: string | string[] | null | undefined) =>
+  (Array.isArray(value) ? value : (value ?? "").split(",")).map((item) => item.trim()).filter(Boolean);
+
+/** Formda görünen metinleri karşılaştırır: null, undefined ve "" aynı sayılır */
+function isDifferent(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const text = (value: unknown) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
+  return Object.keys({ ...before, ...after }).some((key) => text(before[key]) !== text(after[key]));
+}
 
 export default function AdminPage() {
-  const [session, setSession] = useState<any>(null);
+  const [session, setSession] = useState<Row>(null);
   const [loading, setLoading] = useState(true);
 
   // Aktif Sekmeler
-  const [activeTab, setActiveTab] = useState<"projects" | "experience" | "profile" | "publications" | "skills">("projects");
+  const [activeTab, setActiveTab] = useState<Tab>("projects");
   const [expSubTab, setExpSubTab] = useState<"work" | "education">("work");
 
   // Login States
@@ -52,19 +72,24 @@ export default function AdminPage() {
   const [sessionNotice, setSessionNotice] = useState("");
 
   // Data States
-  const [profile, setProfile] = useState<any>(null);
-  const [projects, setProjects] = useState<any[]>([]);
-  const [publications, setPublications] = useState<any[]>([]);
-  const [skills, setSkills] = useState<any[]>([]);
-  const [experiences, setExperiences] = useState<any[]>([]);
+  const [profile, setProfile] = useState<Row>(null); // veritabanındaki hali
+  const [profileDraft, setProfileDraft] = useState<Record<string, unknown>>({}); // kaydedilmemiş alanlar
+  const [projects, setProjects] = useState<Row[]>([]);
+  const [publications, setPublications] = useState<Row[]>([]);
+  const [skills, setSkills] = useState<Row[]>([]);
+  const [experiences, setExperiences] = useState<Row[]>([]);
 
-  // Status
-  const [saveStatus, setSaveStatus] = useState("");
+  // İşlem Durumu
+  const [busy, setBusy] = useState(false);
+  const isBusy = useRef(false); // çift tıklamada state henüz güncellenmemiş olabilir
+  const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
 
   // Düzenleme Modu Stateleri
-  const [editingProject, setEditingProject] = useState<any | null>(null);
-  const [editingExperience, setEditingExperience] = useState<any | null>(null);
-  const [editingPublication, setEditingPublication] = useState<any | null>(null);
+  const [editingProject, setEditingProject] = useState<Row>(null);
+  const [editingExperience, setEditingExperience] = useState<Row>(null);
+  const [editingPublication, setEditingPublication] = useState<Row>(null);
+  const [formStart, setFormStart] = useState<Record<string, unknown>>({}); // form açıldığındaki hali
+  const formVersion = useRef(0); // geç biten işlem, sonradan açılan formu etkilemesin
 
   // Görsel Yükleme Durumu
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -73,17 +98,73 @@ export default function AdminPage() {
   const [uploadingCv, setUploadingCv] = useState<Language | null>(null);
   const [cvMessage, setCvMessage] = useState<{ lang: Language; text: string; isError: boolean } | null>(null);
 
-  // Yeni Yayın Form State
-  const [newPublication, setNewPublication] = useState({
-    title: "",
-    journal: "",
-    year: "2025",
-    type_tr: "Akademik Makale",
-    type_en: "Research Paper",
-    description_tr: "",
-    description_en: "",
-    link: "",
-  });
+  const editing = editingProject ?? editingExperience ?? editingPublication;
+  const profileForm = { ...profile, ...profileDraft };
+  const hasChanges =
+    (editing !== null && (isDifferent(formStart, editing) || uploadingImage)) ||
+    (profile !== null && isDifferent(profile, profileForm));
+
+  const openForm = (setEditing: (row: Row) => void, row: Record<string, unknown>) => {
+    formVersion.current++;
+    setNotice(null);
+    setFormStart(row);
+    setEditing(row);
+  };
+
+  const closeForm = () => {
+    formVersion.current++;
+    setNotice(null);
+    setEditingProject(null);
+    setEditingExperience(null);
+    setEditingPublication(null);
+  };
+
+  const discardChanges = () => {
+    closeForm();
+    setProfileDraft({});
+  };
+
+  const confirmLeave = useLeaveGuard({ isFormOpen: editing !== null, hasChanges, onLeave: discardChanges });
+
+  const handleBackToList = () => {
+    if (confirmLeave()) discardChanges();
+  };
+
+  const handleTabChange = (tab: Tab) => {
+    if (tab === activeTab && !editing) return;
+    if (!confirmLeave()) return;
+    discardChanges();
+    setActiveTab(tab);
+  };
+
+  const editProfile = (changes: Record<string, unknown>) => setProfileDraft((draft) => ({ ...draft, ...changes }));
+
+  // Başarı bildirimi kendiliğinden kapanır, hata kapatılana kadar durur
+  useEffect(() => {
+    if (!notice || notice.isError) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  /** Aynı anda tek işlem çalıştırır, hatayı ekranda gösterir. Başarılıysa true döner. */
+  const run = async (failure: string, action: () => Promise<string | void>) => {
+    if (isBusy.current) return false;
+    isBusy.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const success = await action();
+      if (success) setNotice({ text: success, isError: false });
+      return true;
+    } catch (error) {
+      console.error(failure, error);
+      setNotice({ text: `${failure}: ${error instanceof Error ? error.message : "beklenmeyen bir hata oluştu."}`, isError: true });
+      return false;
+    } finally {
+      isBusy.current = false;
+      setBusy(false);
+    }
+  };
 
   // Supabase sekmeye her dönüşte oturum olayı gönderir. Aynı kullanıcı için veriyi
   // yeniden okumak formdaki kaydedilmemiş değişiklikleri silerdi.
@@ -91,6 +172,26 @@ export default function AdminPage() {
   const isLoggingOut = useRef(false); // "Çıkış Yap" ile çıkınca uyarı gösterilmez
   const isCvPending = useRef(false); // dosya seçiliyor veya yükleniyor
   const cvVersion = useRef(0); // yükleme sırasında başlamış eski okumaları ayırt eder
+
+  async function loadAllData() {
+    const list = (table: string) => supabase.from(table).select("*").order("sort_order", { ascending: true });
+    const [prof, proj, pubs, sks, exps] = await Promise.all([
+      supabase.from("profile").select("*").single(),
+      list("projects"),
+      list("publications"),
+      list("skills"),
+      list("experience"),
+    ]);
+
+    if (prof.data) setProfile(prof.data);
+    if (proj.data) setProjects(proj.data);
+    if (pubs.data) setPublications(pubs.data);
+    if (sks.data) setSkills(sks.data);
+    if (exps.data) setExperiences(exps.data);
+
+    const error = [prof, proj, pubs, sks, exps].find((result) => result.error)?.error;
+    if (error) setNotice({ text: `Bazı veriler okunamadı, sayfayı yenile: ${explainError(error)}`, isError: true });
+  }
 
   // Load Session
   useEffect(() => {
@@ -131,22 +232,6 @@ export default function AdminPage() {
     return () => document.removeEventListener("visibilitychange", refreshCv);
   }, []);
 
-  async function loadAllData() {
-    const { data: prof } = await supabase.from("profile").select("*").single();
-    const { data: proj } = await supabase.from("projects").select("*").order("sort_order", { ascending: true });
-    const { data: pubs } = await supabase.from("publications").select("*").order("sort_order", { ascending: true });
-    const { data: sks } = await supabase.from("skills").select("*").order("sort_order", { ascending: true });
-    const { data: exps } = await supabase.from("experience").select("*").order("sort_order", { ascending: true });
-
-    if (prof) {
-      setProfile(prof);
-    }
-    if (proj) setProjects(proj);
-    if (pubs) setPublications(pubs);
-    if (sks) setSkills(sks);
-    if (exps) setExperiences(exps);
-  }
-
   // Auth Handlers
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,33 +241,75 @@ export default function AdminPage() {
   };
 
   const handleLogout = async () => {
+    if (!confirmLeave()) return;
+    discardChanges();
     isLoggingOut.current = true;
     await supabase.auth.signOut();
     isLoggingOut.current = false;
   };
 
   // --- GENEL SIRALAMA (YUKARI / AŞAĞI TAŞIMA) ---
-  const handleMoveItem = async (
-    table: string,
-    items: any[],
-    setItems: Function,
-    currentIndex: number,
-    direction: "up" | "down"
+  // Yer değiştirecek iki kayıt verilir: deneyimde aradaki diğer türden kayıtlar atlanır
+  const handleMoveItem = (
+    table: "projects" | "experience" | "publications",
+    rows: Row[],
+    setRows: (rows: Row[]) => void,
+    item: Row,
+    neighbor: Row
   ) => {
-    if (direction === "up" && currentIndex === 0) return;
-    if (direction === "down" && currentIndex === items.length - 1) return;
+    const reordered = rows
+      .map((row) => (row.id === item.id ? neighbor : row.id === neighbor.id ? item : row))
+      .map((row, index) => ({ ...row, sort_order: index + 1 }));
 
-    const targetIndex = direction === "up" ? currentIndex - 1 : currentIndex + 1;
-    const currentItem = items[currentIndex];
-    const targetItem = items[targetIndex];
+    return run("Sıralama değiştirilemedi", async () => {
+      setRows(reordered);
+      try {
+        await saveOrder(table, rows, reordered);
+      } catch (error) {
+        setRows(rows);
+        throw error;
+      }
+    });
+  };
 
-    const newItems = [...items];
-    newItems[currentIndex] = targetItem;
-    newItems[targetIndex] = currentItem;
-    setItems(newItems);
+  // --- FORM KAYDETME (PROJE, DENEYİM, YAYIN) ---
+  // insertDefaults: formda olmayan ama veritabanının zorunlu tutabileceği alanlar.
+  // Güncellemede gönderilmez, böylece eski değerler korunur.
+  const saveForm = (
+    label: string,
+    table: "projects" | "experience" | "publications",
+    rows: Row[],
+    setRows: (update: (rows: Row[]) => Row[]) => void,
+    payload: Record<string, unknown>,
+    insertDefaults: Record<string, unknown> = {}
+  ) => {
+    const id = editing.id;
+    return run(`${label} kaydedilemedi`, async () => {
+      const version = formVersion.current;
+      if (id) {
+        await updateRow(table, id, payload);
+        setRows((current) => current.map((row) => (row.id === id ? { ...row, ...payload } : row)));
+      } else {
+        const row = await insertRow(table, { ...insertDefaults, ...payload, sort_order: nextSortOrder(rows) });
+        setRows((current) => [...current, row]);
+      }
+      if (version === formVersion.current) closeForm();
+      return id ? `${label} güncellendi.` : `${label} eklendi.`;
+    });
+  };
 
-    await supabase.from(table).update({ sort_order: targetIndex + 1 }).eq("id", currentItem.id);
-    await supabase.from(table).update({ sort_order: currentIndex + 1 }).eq("id", targetItem.id);
+  const handleDelete = (
+    label: string,
+    question: string,
+    table: "projects" | "experience" | "publications" | "skills",
+    setRows: (update: (rows: Row[]) => Row[]) => void,
+    id: string
+  ) => {
+    if (!confirm(question)) return;
+    return run(`${label} silinemedi`, async () => {
+      await deleteRow(table, id);
+      setRows((current) => current.filter((row) => row.id !== id));
+    });
   };
 
   // --- GALERİ YARDIMCILARI ---
@@ -203,35 +330,37 @@ export default function AdminPage() {
 
   // --- PC'DEN FOTOĞRAF YÜKLEME (SUPABASE STORAGE) ---
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !editingProject) return;
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = ""; // başarısız dosya yeniden seçilebilsin
+    if (files.length === 0 || !editingProject) return;
 
+    const version = formVersion.current;
+    const failures: string[] = [];
+    setNotice(null);
     setUploadingImage(true);
-    const uploadedUrls: string[] = [];
 
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+    for (const file of files) {
       const fileExt = file.name.split(".").pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `projects/${fileName}`;
+      const filePath = `projects/${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+      const { error } = await supabase.storage.from("portfolio").upload(filePath, file);
+      if (version !== formVersion.current) break; // form bu sırada kapatıldı
 
-      const { error: uploadError } = await supabase.storage.from("portfolio").upload(filePath, file);
-
-      if (!uploadError) {
-        const { data } = supabase.storage.from("portfolio").getPublicUrl(filePath);
-        if (data.publicUrl) uploadedUrls.push(data.publicUrl);
+      if (error) {
+        failures.push(`${file.name}: ${explainError(error)}`);
+      } else {
+        const url = supabase.storage.from("portfolio").getPublicUrl(filePath).data.publicUrl;
+        // Yükleme sürerken forma yazılanlar korunur
+        setEditingProject((current: Row) => ({
+          ...current,
+          image_url: [...getProjectImages(current.image_url), url].join(", "),
+        }));
       }
     }
 
-    if (uploadedUrls.length > 0) {
-      const existing = editingProject.image_url ? `${editingProject.image_url}, ` : "";
-      setEditingProject({
-        ...editingProject,
-        image_url: `${existing}${uploadedUrls.join(", ")}`,
-      });
-    }
-
     setUploadingImage(false);
+    if (failures.length > 0 && version === formVersion.current) {
+      setNotice({ text: `${files.length} görselden ${failures.length} tanesi yüklenemedi. ${failures.join(" ")}`, isError: true });
+    }
   };
 
   // --- CV (PDF) YÜKLEME (SUPABASE STORAGE) ---
@@ -331,223 +460,132 @@ export default function AdminPage() {
 
   // --- PROFİL & ÇALIŞMA DURUMU KAYDETME ---
   // CV alanları buraya eklenmemeli: açık kalmış eski bir sekme yeni CV'nin üstüne yazardı.
-  const handleSaveProfile = async () => {
-    setSaveStatus("Kaydediliyor...");
+  const handleSaveProfile = () => {
+    const payload: Record<string, unknown> = {
+      name: profileForm.name,
+      title_tr: profileForm.title_tr,
+      title_en: profileForm.title_en,
+      about_tr: profileForm.about_tr,
+      about_en: profileForm.about_en,
+      email: profileForm.email,
+      github_url: profileForm.github_url,
+      linkedin_url: profileForm.linkedin_url,
+      meta_description: profileForm.meta_description,
+      is_available: profileForm.is_available ?? true,
+    };
 
-    const { error } = await supabase
-      .from("profile")
-      .update({
-        name: profile.name,
-        title_tr: profile.title_tr,
-        title_en: profile.title_en,
-        about_tr: profile.about_tr,
-        about_en: profile.about_en,
-        email: profile.email,
-        github_url: profile.github_url,
-        linkedin_url: profile.linkedin_url,
-        meta_title: profile.meta_title,
-        meta_description: profile.meta_description,
-        is_available: profile.is_available ?? true,
-        status_tr: profile.status_tr || "Yeni Projelere & Fırsatlara Açık",
-        status_en: profile.status_en || "Open to New Roles & Projects",
-        keywords: typeof profile.keywords === "string" 
-          ? profile.keywords.split(",").map((k: string) => k.trim()) 
-          : profile.keywords || [],
-      })
-      .eq("id", profile.id);
-
-    if (!error) {
-      setSaveStatus("Tüm profil ve çalışma durumu ayarları başarıyla kaydedildi!");
-      setTimeout(() => setSaveStatus(""), 3000);
-    } else {
-      console.error("Profil Kayıt Hatası:", error);
-      setSaveStatus("Hata oluştu: " + error.message);
-    }
+    return run("Profil kaydedilemedi", async () => {
+      await updateRow("profile", profile.id, payload);
+      setProfile((current: object) => ({ ...current, ...payload }));
+      // Kayıt sürerken yazılanlar kaydedilmemiş olarak kalır
+      setProfileDraft((draft) => Object.fromEntries(Object.entries(draft).filter(([key, value]) => value !== payload[key])));
+      return "Profil kaydedildi.";
+    });
   };
 
   // --- PROJE KAYDETME ---
-  const handleSaveProjectForm = async (e: React.FormEvent) => {
+  const handleSaveProject = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingProject) return;
-
-    setSaveStatus("Proje kaydediliyor...");
-
-    const techArray = typeof editingProject.technologies === "string"
-      ? editingProject.technologies.split(",").map((t: string) => t.trim()).filter(Boolean)
-      : editingProject.technologies || [];
-
-    const projectPayload = {
+    saveForm("Proje", "projects", projects, setProjects, {
       title: editingProject.title,
       subtitle_tr: editingProject.subtitle_tr,
       subtitle_en: editingProject.subtitle_en,
       description_tr: editingProject.description_tr,
       description_en: editingProject.description_en,
-      technologies: techArray,
-      link: editingProject.link,
+      technologies: splitList(editingProject.technologies),
+      link: editingProject.link?.trim() ?? "",
       image_url: editingProject.image_url || null,
       architecture_tr: editingProject.architecture_tr || null,
       architecture_en: editingProject.architecture_en || null,
       security_tr: editingProject.security_tr || null,
       security_en: editingProject.security_en || null,
       is_live_app_store: editingProject.is_live_app_store || false,
-      sort_order: editingProject.sort_order || projects.length + 1,
-    };
-
-    if (editingProject.id) {
-      const { error } = await supabase.from("projects").update(projectPayload).eq("id", editingProject.id);
-      if (!error) {
-        setProjects(projects.map((p) => (p.id === editingProject.id ? { ...p, ...projectPayload } : p)));
-        setSaveStatus("Proje güncellendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingProject(null); }, 1000);
-      }
-    } else {
-      const { data, error } = await supabase.from("projects").insert([projectPayload]).select();
-      if (!error && data) {
-        setProjects([...projects, data[0]]);
-        setSaveStatus("Yeni proje eklendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingProject(null); }, 1000);
-      }
-    }
-  };
-
-  const handleDeleteProject = async (id: string) => {
-    if (!confirm("Bu projeyi silmek istediğinize emin misiniz?")) return;
-    const { error } = await supabase.from("projects").delete().eq("id", id);
-    if (!error) setProjects(projects.filter((p) => p.id !== id));
+    });
   };
 
   // --- DENEYİM & EĞİTİM KAYDETME ---
-  const handleSaveExperienceForm = async (e: React.FormEvent) => {
+  const handleSaveExperience = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingExperience) return;
-
-    setSaveStatus("Deneyim kaydediliyor...");
-
-    const techArray = typeof editingExperience.technologies === "string"
-      ? editingExperience.technologies.split(",").map((t: string) => t.trim()).filter(Boolean)
-      : editingExperience.technologies || [];
-
-    const payload = {
-      title: editingExperience.title,
-      subtitle_tr: editingExperience.subtitle_tr,
-      subtitle_en: editingExperience.subtitle_en,
-      period: editingExperience.period,
-      description_tr: editingExperience.description_tr,
-      description_en: editingExperience.description_en,
-      technologies: techArray,
-      type: editingExperience.type || "work",
-      sort_order: editingExperience.sort_order || experiences.length + 1,
-    };
-
-    if (editingExperience.id) {
-      const { error } = await supabase.from("experience").update(payload).eq("id", editingExperience.id);
-      if (!error) {
-        setExperiences(experiences.map((ex) => (ex.id === editingExperience.id ? { ...ex, ...payload } : ex)));
-        setSaveStatus("Deneyim güncellendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingExperience(null); }, 1000);
-      }
-    } else {
-      const { data, error } = await supabase.from("experience").insert([payload]).select();
-      if (!error && data) {
-        setExperiences([...experiences, data[0]]);
-        setSaveStatus("Yeni deneyim eklendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingExperience(null); }, 1000);
-      }
-    }
+    const isEducation = experienceType(editingExperience) === "education";
+    saveForm(
+      isEducation ? "Eğitim" : "Deneyim",
+      "experience",
+      experiences,
+      setExperiences,
+      {
+        title: editingExperience.title,
+        subtitle_tr: editingExperience.subtitle_tr,
+        subtitle_en: editingExperience.subtitle_en,
+        period: editingExperience.period,
+        type: editingExperience.type || "work",
+        ...(isEducation && {
+          description_tr: editingExperience.description_tr ?? "",
+          description_en: editingExperience.description_en ?? "",
+        }),
+      },
+      { description_tr: "", description_en: "", technologies: [] }
+    );
   };
 
-  const handleDeleteExperience = async (id: string) => {
-    if (!confirm("Bu deneyimi/eğitimi silmek istediğinize emin misiniz?")) return;
-    const { error } = await supabase.from("experience").delete().eq("id", id);
-    if (!error) setExperiences(experiences.filter((e) => e.id !== id));
-  };
-
-  // --- YAYIN KAYDETME & GÜNCELLEME ---
-  const handleSavePublicationForm = async (e: React.FormEvent) => {
+  // --- YAYIN KAYDETME ---
+  const handleSavePublication = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingPublication) return;
-
-    const payload = {
-      title: editingPublication.title,
-      journal: editingPublication.journal,
-      year: editingPublication.year,
-      type_tr: editingPublication.type_tr,
-      type_en: editingPublication.type_en,
-      description_tr: editingPublication.description_tr,
-      description_en: editingPublication.description_en,
-      link: editingPublication.link || null,
-      sort_order: editingPublication.sort_order || publications.length + 1,
-    };
-
-    if (editingPublication.id) {
-      const { error } = await supabase.from("publications").update(payload).eq("id", editingPublication.id);
-      if (!error) {
-        setPublications(publications.map((pub) => (pub.id === editingPublication.id ? { ...pub, ...payload } : pub)));
-        setSaveStatus("Yayın güncellendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingPublication(null); }, 1000);
-      }
-    } else {
-      const { data, error } = await supabase.from("publications").insert([payload]).select();
-      if (!error && data) {
-        setPublications([...publications, data[0]]);
-        setSaveStatus("Yeni yayın eklendi!");
-        setTimeout(() => { setSaveStatus(""); setEditingPublication(null); }, 1000);
-      }
-    }
-  };
-
-  const handleDeletePublication = async (id: string) => {
-    if (!confirm("Bu yayını silmek istediğinize emin misiniz?")) return;
-    const { error } = await supabase.from("publications").delete().eq("id", id);
-    if (!error) setPublications(publications.filter((pub) => pub.id !== id));
+    saveForm(
+      "Yayın",
+      "publications",
+      publications,
+      setPublications,
+      {
+        title: editingPublication.title,
+        journal: editingPublication.journal,
+        year: editingPublication.year,
+        description_tr: editingPublication.description_tr,
+        description_en: editingPublication.description_en,
+        link: editingPublication.link || null,
+      },
+      { type_tr: "Akademik Makale", type_en: "Research Paper" }
+    );
   };
 
   // --- YETENEK İŞLEMLERİ ---
+  // Kayıt başarısız olursa yazılan metin, aynı pencere yeniden açılınca hazır gelir
+  const failedSkillItem = useRef({ skillId: "", text: "" });
+  const failedCategory = useRef({ tr: "", en: "", items: "" });
+
+  const saveSkillItems = (failure: string, skillId: string, items: string[]) =>
+    run(failure, async () => {
+      await updateRow("skills", skillId, { items });
+      setSkills((current) => current.map((s) => (s.id === skillId ? { ...s, items } : s)));
+    });
+
   const handleAddSkillItem = async (skillId: string, currentItems: string[]) => {
-    const newItem = prompt("Yeni teknoloji ekleyin (Örn: Redis, Docker):");
+    const failed = failedSkillItem.current;
+    const newItem = prompt("Yeni teknoloji ekleyin (Örn: Redis, Docker):", failed.skillId === skillId ? failed.text : "")?.trim();
     if (!newItem) return;
-    const updatedItems = [...currentItems, newItem.trim()];
-    const { error } = await supabase.from("skills").update({ items: updatedItems }).eq("id", skillId);
-    if (!error) {
-      setSkills(skills.map((s) => (s.id === skillId ? { ...s, items: updatedItems } : s)));
-    }
+    const isSaved = await saveSkillItems("Teknoloji eklenemedi", skillId, [...currentItems, newItem]);
+    failedSkillItem.current = isSaved ? { skillId: "", text: "" } : { skillId, text: newItem };
   };
 
-  const handleDeleteSkillItem = async (skillId: string, currentItems: string[], itemToDelete: string) => {
-    const updatedItems = currentItems.filter((i) => i !== itemToDelete);
-    const { error } = await supabase.from("skills").update({ items: updatedItems }).eq("id", skillId);
-    if (!error) {
-      setSkills(skills.map((s) => (s.id === skillId ? { ...s, items: updatedItems } : s)));
-    }
-  };
+  const handleDeleteSkillItem = (skillId: string, currentItems: string[], itemToDelete: string) =>
+    saveSkillItems("Teknoloji silinemedi", skillId, currentItems.filter((i) => i !== itemToDelete));
 
   const handleAddSkillCategory = async () => {
-    const catTr = prompt("Kategori Adı (Türkçe) - Örn: Muhasebe & ERP:");
-    if (!catTr) return;
-    const catEn = prompt("Kategori Adı (İngilizce) - Örn: Accounting & ERP:") || catTr;
-    const itemsRaw = prompt("Teknolojiler (Virgülle) - Örn: SAP, Logo, CANIAS, Excel:") || "";
-    const itemsArray = itemsRaw.split(",").map((i) => i.trim()).filter(Boolean);
+    const failed = failedCategory.current;
+    const tr = prompt("Kategori Adı (Türkçe) - Örn: Muhasebe & ERP:", failed.tr);
+    if (!tr) return;
+    const en = prompt("Kategori Adı (İngilizce) - Örn: Accounting & ERP:", failed.en) || tr;
+    const items = prompt("Teknolojiler (Virgülle) - Örn: SAP, Logo, CANIAS, Excel:", failed.items) || "";
 
-    const { data, error } = await supabase.from("skills").insert([
-      {
-        category_tr: catTr,
-        category_en: catEn,
-        items: itemsArray,
-        sort_order: skills.length + 1,
-      },
-    ]).select();
-
-    if (!error && data) {
-      setSkills([...skills, data[0]]);
-    }
-  };
-
-  const handleDeleteSkillCategory = async (skillId: string) => {
-    if (!confirm("Bu yetenek grubunu ve içindeki tüm teknolojileri tamamen silmek istediğinize emin misiniz?")) return;
-    const { error } = await supabase.from("skills").delete().eq("id", skillId);
-    if (!error) {
-      setSkills(skills.filter((s) => s.id !== skillId));
-    }
+    const isSaved = await run("Yetenek grubu eklenemedi", async () => {
+      const row = await insertRow("skills", {
+        category_tr: tr,
+        category_en: en,
+        items: splitList(items),
+        sort_order: nextSortOrder(skills),
+      });
+      setSkills((current) => [...current, row]);
+    });
+    failedCategory.current = isSaved ? { tr: "", en: "", items: "" } : { tr, en, items };
   };
 
   if (loading) {
@@ -573,6 +611,7 @@ export default function AdminPage() {
           {sessionNotice && (
             <p role="alert" className="mb-4 p-3.5 rounded-xl bg-amber-950/60 border border-amber-700 text-amber-200 text-sm font-semibold">
               {sessionNotice}
+              {hasChanges && " Kaydedilmemiş değişikliklerin duruyor, giriş yapınca devam edebilirsin."}
             </p>
           )}
           <form onSubmit={handleLogin} className="space-y-4">
@@ -606,7 +645,7 @@ export default function AdminPage() {
             </Button>
 
             <div className="text-center pt-4">
-              <Link href="/" className="text-sm text-zinc-400 hover:text-zinc-200 transition-colors">
+              <Link href="/" onClick={(e) => { if (!confirmLeave()) e.preventDefault(); }} className="text-sm text-zinc-400 hover:text-zinc-200 transition-colors">
                 ← Ana Sayfaya Dön
               </Link>
             </div>
@@ -647,9 +686,9 @@ export default function AdminPage() {
 
           <nav className="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5">
             <button
-              onClick={() => { setActiveTab("projects"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
+              onClick={() => handleTabChange("projects")}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
-                activeTab === "projects" && !editingProject && !editingExperience && !editingPublication
+                activeTab === "projects" && !editing
                   ? "bg-zinc-800 text-white shadow-sm border border-zinc-600"
                   : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
               }`}
@@ -664,9 +703,9 @@ export default function AdminPage() {
             </button>
 
             <button
-              onClick={() => { setActiveTab("experience"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
+              onClick={() => handleTabChange("experience")}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
-                activeTab === "experience" && !editingProject && !editingExperience && !editingPublication
+                activeTab === "experience" && !editing
                   ? "bg-zinc-800 text-white shadow-sm border border-zinc-600"
                   : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
               }`}
@@ -681,9 +720,9 @@ export default function AdminPage() {
             </button>
 
             <button
-              onClick={() => { setActiveTab("profile"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
+              onClick={() => handleTabChange("profile")}
               className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
-                activeTab === "profile" && !editingProject && !editingExperience && !editingPublication
+                activeTab === "profile" && !editing
                   ? "bg-zinc-800 text-white shadow-sm border border-zinc-600"
                   : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
               }`}
@@ -693,9 +732,9 @@ export default function AdminPage() {
             </button>
 
             <button
-              onClick={() => { setActiveTab("publications"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
+              onClick={() => handleTabChange("publications")}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
-                activeTab === "publications" && !editingProject && !editingExperience && !editingPublication
+                activeTab === "publications" && !editing
                   ? "bg-zinc-800 text-white shadow-sm border border-zinc-600"
                   : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
               }`}
@@ -710,9 +749,9 @@ export default function AdminPage() {
             </button>
 
             <button
-              onClick={() => { setActiveTab("skills"); setEditingProject(null); setEditingExperience(null); setEditingPublication(null); }}
+              onClick={() => handleTabChange("skills")}
               className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all shrink-0 md:w-full ${
-                activeTab === "skills" && !editingProject && !editingExperience && !editingPublication
+                activeTab === "skills" && !editing
                   ? "bg-zinc-800 text-white shadow-sm border border-zinc-600"
                   : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
               }`}
@@ -743,25 +782,55 @@ export default function AdminPage() {
 
       {/* ANA İÇERİK ALANI */}
       <main className="admin-main flex-1 min-w-0 p-4 sm:p-8 lg:p-10">
+        {/* Uzun formda ve listede hep görünür: geri dön, tek Kaydet düğmesi ve işlem sonucu */}
+        {(editing || notice || (activeTab === "profile" && profile)) && (
+          <div className="sticky top-0 z-30 -mx-4 sm:-mx-8 lg:-mx-10 -mt-4 sm:-mt-8 lg:-mt-10 mb-5 sm:mb-6 px-4 sm:px-8 lg:px-10 py-3 space-y-3 bg-zinc-950 border-b border-zinc-800">
+            {(editing || activeTab === "profile") && (
+              <div className="flex items-center justify-between gap-3">
+                {editing ? (
+                  <Button onClick={handleBackToList} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm">
+                    <ArrowLeft className="w-4 h-4" /> Listeye Dön
+                  </Button>
+                ) : (
+                  <span className="text-sm font-semibold text-zinc-300">Profil & SEO</span>
+                )}
+                <div className="flex items-center gap-3">
+                  {hasChanges && !busy && <span className="hidden sm:inline text-xs font-semibold text-amber-400">Kaydedilmemiş değişiklik var</span>}
+                  <Button
+                    {...(editing ? { type: "submit", form: FORM_ID } : { type: "button", onClick: handleSaveProfile })}
+                    disabled={busy || uploadingImage}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md"
+                  >
+                    <Save className="w-4 h-4" /> {busy ? "Kaydediliyor..." : uploadingImage ? "Görsel yükleniyor..." : "Kaydet"}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {notice && (
+              <div
+                role={notice.isError ? "alert" : "status"}
+                className={`flex items-center justify-between gap-3 pl-3.5 pr-1.5 py-1.5 rounded-xl border text-sm font-semibold ${
+                  notice.isError ? "bg-red-950 border-red-700 text-red-200" : "bg-emerald-950 border-emerald-700 text-emerald-300"
+                }`}
+              >
+                <span className="flex items-center gap-2 py-1.5">
+                  {!notice.isError && <CheckCircle2 className="w-4 h-4 shrink-0" />} {notice.text}
+                </span>
+                <button type="button" onClick={() => setNotice(null)} aria-label="Bildirimi kapat" className="p-2 shrink-0 inline-flex items-center justify-center">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 1. PROJE DÜZENLEME EKRANI (PC'DEN YÜKLEME VE GALERİ ÖNİZLEMESİ) */}
         {editingProject ? (
           <div className="space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
-              <Button onClick={() => setEditingProject(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
-                <ArrowLeft className="w-4 h-4" /> Projeler Listesine Dön
-              </Button>
-              <div className="flex flex-wrap items-center gap-3">
-                {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSaveProjectForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
-                  <Save className="w-4 h-4" /> Değişiklikleri Kaydet
-                </Button>
-              </div>
-            </div>
-
             <div className="bg-zinc-900 border border-zinc-700/80 rounded-3xl p-5 sm:p-8 space-y-8 shadow-xl">
               <h2 className="text-2xl font-bold text-zinc-100">{editingProject.id ? `Projeyi Düzenle: ${editingProject.title}` : "Yeni Proje Ekle"}</h2>
-              <form onSubmit={handleSaveProjectForm} className="space-y-6">
+              <form id={FORM_ID} onSubmit={handleSaveProject}>
+                <fieldset disabled={busy} className="min-w-0 space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
                   <div className="lg:col-span-2">
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Proje Başlığı</label>
@@ -837,8 +906,8 @@ export default function AdminPage() {
                     <Input value={Array.isArray(editingProject.technologies) ? editingProject.technologies.join(", ") : editingProject.technologies || ""} onChange={(e) => setEditingProject({ ...editingProject, technologies: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm font-mono" required />
                   </div>
                   <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Proje Linki</label>
-                    <Input value={editingProject.link || ""} onChange={(e) => setEditingProject({ ...editingProject, link: e.target.value })} placeholder="https://..." className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
+                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Proje Linki (isteğe bağlı)</label>
+                    <Input value={editingProject.link || ""} onChange={(e) => setEditingProject({ ...editingProject, link: e.target.value })} placeholder="https://..." className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                   </div>
                 </div>
 
@@ -864,40 +933,26 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-4 border-t border-zinc-800">
+                <div className="pt-4 border-t border-zinc-800">
                   <label className="flex items-center gap-2 text-sm text-zinc-200 cursor-pointer">
                     <input type="checkbox" checked={editingProject.is_live_app_store || false} onChange={(e) => setEditingProject({ ...editingProject, is_live_app_store: e.target.checked })} className="w-5 h-5 rounded border-zinc-700 bg-zinc-800" />
                     App Store Rozeti Ekle
                   </label>
-                  <div className="flex items-center gap-3">
-                    <Button type="button" onClick={() => setEditingProject(null)} variant="outline" className="border-zinc-700 bg-zinc-800 text-zinc-200 h-11 px-5">İptal</Button>
-                    <Button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-11 px-6 rounded-xl">Kaydet</Button>
-                  </div>
                 </div>
+                </fieldset>
               </form>
             </div>
           </div>
         ) : editingExperience ? (
           /* 2. DENEYİM / EĞİTİM DÜZENLEME EKRANI */
           <div className="space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
-              <Button onClick={() => setEditingExperience(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
-                <ArrowLeft className="w-4 h-4" /> Deneyim Listesine Dön
-              </Button>
-              <div className="flex flex-wrap items-center gap-3">
-                {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSaveExperienceForm} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
-                  <Save className="w-4 h-4" /> Değişiklikleri Kaydet
-                </Button>
-              </div>
-            </div>
-
             <div className="bg-zinc-900 border border-zinc-700/80 rounded-3xl p-5 sm:p-8 space-y-6 shadow-xl">
               <h2 className="text-2xl font-bold text-zinc-100">
                 {editingExperience.id ? `Deneyimi Düzenle: ${editingExperience.title}` : "Yeni Deneyim / Eğitim Ekle"}
               </h2>
 
-              <form onSubmit={handleSaveExperienceForm} className="space-y-6">
+              <form id={FORM_ID} onSubmit={handleSaveExperience}>
+                <fieldset disabled={busy} className="min-w-0 space-y-6">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                   <div>
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Şirket veya Üniversite Adı</label>
@@ -927,50 +982,35 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (Türkçe)</label>
-                    <Textarea rows={3} value={editingExperience.description_tr || ""} onChange={(e) => setEditingExperience({ ...editingExperience, description_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" required />
+                {experienceType(editingExperience) === "education" && (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <div>
+                        <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (Türkçe, isteğe bağlı)</label>
+                        <Textarea rows={3} value={editingExperience.description_tr || ""} onChange={(e) => setEditingExperience({ ...editingExperience, description_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
+                      </div>
+                      <div>
+                        <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (İngilizce - EN, isteğe bağlı)</label>
+                        <Textarea rows={3} value={editingExperience.description_en || ""} onChange={(e) => setEditingExperience({ ...editingExperience, description_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
+                      </div>
+                    </div>
+                    <p className="text-xs text-zinc-400">Sitede yalnızca not ortalaması görünür, örn. 3.26 / 4.00</p>
                   </div>
-                  <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Açıklama (İngilizce - EN)</label>
-                    <Textarea rows={3} value={editingExperience.description_en || ""} onChange={(e) => setEditingExperience({ ...editingExperience, description_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" required />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Kullanılan Teknolojiler (Virgülle)</label>
-                  <Input value={Array.isArray(editingExperience.technologies) ? editingExperience.technologies.join(", ") : editingExperience.technologies || ""} onChange={(e) => setEditingExperience({ ...editingExperience, technologies: e.target.value })} placeholder="CANIAS ERP, SQL veya 3.26 GPA" className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm font-mono" />
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
-                  <Button type="button" onClick={() => setEditingExperience(null)} variant="outline" className="border-zinc-700 bg-zinc-800 text-zinc-200 h-11 px-5">İptal</Button>
-                  <Button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold h-11 px-6 rounded-xl">Kaydet ve Tamamla</Button>
-                </div>
+                )}
+                </fieldset>
               </form>
             </div>
           </div>
         ) : editingPublication ? (
           /* 3. YAYIN / MAKALE DÜZENLEME EKRANI */
           <div className="space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
-              <Button onClick={() => setEditingPublication(null)} variant="ghost" size="sm" className="gap-2 text-zinc-300 hover:text-white text-sm w-fit">
-                <ArrowLeft className="w-4 h-4" /> Yayınlar Listesine Dön
-              </Button>
-              <div className="flex flex-wrap items-center gap-3">
-                {saveStatus && <span className="text-sm text-emerald-400 font-semibold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" /> {saveStatus}</span>}
-                <Button onClick={handleSavePublicationForm} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 font-bold text-sm h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
-                  <Save className="w-4 h-4" /> Yayını Kaydet
-                </Button>
-              </div>
-            </div>
-
             <div className="bg-zinc-900 border border-zinc-700/80 rounded-3xl p-5 sm:p-8 space-y-6 shadow-xl">
               <h2 className="text-2xl font-bold text-zinc-100">
                 {editingPublication.id ? `Yayını Düzenle: ${editingPublication.title}` : "Yeni Yayın Ekle"}
               </h2>
 
-              <form onSubmit={handleSavePublicationForm} className="space-y-6">
+              <form id={FORM_ID} onSubmit={handleSavePublication}>
+                <fieldset disabled={busy} className="min-w-0 space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2">
                     <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Makale Başlığı</label>
@@ -982,19 +1022,9 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Dergi / Konferans Adı</label>
-                    <Input value={editingPublication.journal || ""} onChange={(e) => setEditingPublication({ ...editingPublication, journal: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
-                  </div>
-                  <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Tür TR</label>
-                    <Input value={editingPublication.type_tr || ""} onChange={(e) => setEditingPublication({ ...editingPublication, type_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
-                  </div>
-                  <div>
-                    <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Tür EN</label>
-                    <Input value={editingPublication.type_en || ""} onChange={(e) => setEditingPublication({ ...editingPublication, type_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
-                  </div>
+                <div>
+                  <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Dergi / Konferans Adı</label>
+                  <Input value={editingPublication.journal || ""} onChange={(e) => setEditingPublication({ ...editingPublication, journal: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" required />
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -1012,11 +1042,7 @@ export default function AdminPage() {
                   <label className="text-sm font-semibold text-zinc-100 block mb-1.5">DOI / Makale Linki</label>
                   <Input value={editingPublication.link || ""} onChange={(e) => setEditingPublication({ ...editingPublication, link: e.target.value })} placeholder="https://..." className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                 </div>
-
-                <div className="flex items-center justify-end gap-3 pt-4 border-t border-zinc-800">
-                  <Button type="button" onClick={() => setEditingPublication(null)} variant="outline" className="border-zinc-700 bg-zinc-800 text-zinc-200 h-11 px-5">İptal</Button>
-                  <Button type="submit" className="bg-blue-600 hover:bg-blue-500 text-white font-bold h-11 px-6 rounded-xl">Kaydet ve Tamamla</Button>
-                </div>
+                </fieldset>
               </form>
             </div>
           </div>
@@ -1031,7 +1057,7 @@ export default function AdminPage() {
                     <h2 className="text-2xl font-bold text-zinc-100">Projeler Yönetimi</h2>
                     <p className="text-xs text-zinc-400 mt-1">Portfolyondaki projeleri sırala, düzenle veya yeni ekle.</p>
                   </div>
-                  <Button onClick={() => setEditingProject({})} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
+                  <Button onClick={() => openForm(setEditingProject, {})} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Proje Ekle
                   </Button>
                 </div>
@@ -1055,15 +1081,15 @@ export default function AdminPage() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="flex items-center border border-zinc-700 rounded-xl overflow-hidden bg-zinc-800">
-                          <button type="button" onClick={() => handleMoveItem("projects", projects, setProjects, index, "up")} disabled={index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
+                          <button type="button" onClick={() => handleMoveItem("projects", projects, setProjects, projects[index], projects[index - 1])} disabled={busy || index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
                           <div className="w-[1px] h-4 bg-zinc-700" />
-                          <button type="button" onClick={() => handleMoveItem("projects", projects, setProjects, index, "down")} disabled={index === projects.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
+                          <button type="button" onClick={() => handleMoveItem("projects", projects, setProjects, projects[index], projects[index + 1])} disabled={busy || index === projects.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
                         </div>
 
-                        <Button onClick={() => setEditingProject({ ...p })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
+                        <Button onClick={() => openForm(setEditingProject, { ...p })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
                           <Edit3 className="w-4 h-4 text-blue-400" /> Düzenle
                         </Button>
-                        <Button onClick={() => handleDeleteProject(p.id)} variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
+                        <Button onClick={() => handleDelete("Proje", "Bu projeyi silmek istediğinize emin misiniz?", "projects", setProjects, p.id)} disabled={busy} aria-label="Sil" variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -1081,7 +1107,7 @@ export default function AdminPage() {
                     <h2 className="text-2xl font-bold text-zinc-100">Deneyim & Eğitim Yönetimi</h2>
                     <p className="text-xs text-zinc-400 mt-1">İş/staj geçmişinizi ve üniversite derecelerinizi ayrı ayrı yönetin.</p>
                   </div>
-                  <Button onClick={() => setEditingExperience({ type: expSubTab })} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
+                  <Button onClick={() => openForm(setEditingExperience, { type: expSubTab })} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> {expSubTab === "work" ? "Yeni İş / Staj Ekle" : "Yeni Eğitim Ekle"}
                   </Button>
                 </div>
@@ -1089,42 +1115,44 @@ export default function AdminPage() {
                 <div className="flex items-center p-1 rounded-2xl bg-zinc-900 border border-zinc-800 w-full sm:w-fit">
                   <button type="button" onClick={() => setExpSubTab("work")} className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "work" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
                     <Briefcase className="w-4 h-4 text-blue-400" />
-                    <span>İş & Stajlar ({experiences.filter((e) => e.type === "work").length})</span>
+                    <span>İş & Stajlar ({experiences.filter((e) => experienceType(e) === "work").length})</span>
                   </button>
                   <button type="button" onClick={() => setExpSubTab("education")} className={`flex flex-1 sm:flex-none items-center justify-center gap-2 px-3 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all ${expSubTab === "education" ? "bg-zinc-800 text-white shadow-sm border border-zinc-700" : "text-zinc-400 hover:text-zinc-200"}`}>
                     <GraduationCap className="w-4 h-4 text-purple-400" />
-                    <span>Eğitim Dereceleri ({experiences.filter((e) => e.type === "education").length})</span>
+                    <span>Eğitim Dereceleri ({experiences.filter((e) => experienceType(e) === "education").length})</span>
                   </button>
                 </div>
 
                 <div className="space-y-3">
                   {experiences
-                    .filter((e) => e.type === expSubTab)
+                    .filter((e) => experienceType(e) === expSubTab)
                     .map((exp, index, currentList) => (
                       <div key={exp.id} className="p-5 bg-zinc-900 border border-zinc-700/80 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-mono text-zinc-500 bg-zinc-800 px-2 py-0.5 rounded">#{index + 1}</span>
                             <h4 className="font-bold text-base text-zinc-100">{exp.title}</h4>
-                            <Badge className={exp.type === "work" ? "bg-blue-950 text-blue-300 border-blue-800 text-xs" : "bg-purple-950 text-purple-300 border-purple-800 text-xs"}>
-                              {exp.type === "work" ? "💼 Staj / İş" : "🎓 Üniversite"}
+                            <Badge className={experienceType(exp) === "work" ? "bg-blue-950 text-blue-300 border-blue-800 text-xs" : "bg-purple-950 text-purple-300 border-purple-800 text-xs"}>
+                              {experienceType(exp) === "work" ? "💼 Staj / İş" : "🎓 Üniversite"}
                             </Badge>
                           </div>
                           <p className="text-xs text-blue-400 font-semibold mt-1">{exp.subtitle_tr} • {exp.period}</p>
-                          <p className="text-xs text-zinc-400 mt-1 line-clamp-1">{exp.description_tr}</p>
+                          {experienceType(exp) === "education" && (
+                            <p className="text-xs text-zinc-400 mt-1 line-clamp-1">{exp.description_tr}</p>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
                           <div className="flex items-center border border-zinc-700 rounded-xl overflow-hidden bg-zinc-800">
-                            <button type="button" onClick={() => handleMoveItem("experience", experiences, setExperiences, experiences.findIndex((e) => e.id === exp.id), "up")} disabled={index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
+                            <button type="button" onClick={() => handleMoveItem("experience", experiences, setExperiences, exp, currentList[index - 1])} disabled={busy || index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
                             <div className="w-[1px] h-4 bg-zinc-700" />
-                            <button type="button" onClick={() => handleMoveItem("experience", experiences, setExperiences, experiences.findIndex((e) => e.id === exp.id), "down")} disabled={index === currentList.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
+                            <button type="button" onClick={() => handleMoveItem("experience", experiences, setExperiences, exp, currentList[index + 1])} disabled={busy || index === currentList.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
                           </div>
 
-                          <Button onClick={() => setEditingExperience({ ...exp })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
+                          <Button onClick={() => openForm(setEditingExperience, { ...exp })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
                             <Edit3 className="w-4 h-4 text-emerald-400" /> Düzenle
                           </Button>
-                          <Button onClick={() => handleDeleteExperience(exp.id)} variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
+                          <Button onClick={() => handleDelete("Kayıt", "Bu deneyimi/eğitimi silmek istediğinize emin misiniz?", "experience", setExperiences, exp.id)} disabled={busy} aria-label="Sil" variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
@@ -1140,60 +1168,29 @@ export default function AdminPage() {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
                   <div>
                     <h2 className="text-2xl font-bold text-zinc-100">Profil & Arama Motoru (SEO / AEO)</h2>
-                    <p className="text-xs text-zinc-400 mt-1">Google/ChatGPT başlıklarını ve Türkçe/İngilizce CV dosyalarını yönetin.</p>
+                    <p className="text-xs text-zinc-400 mt-1">Profil bilgilerini, Google açıklamasını ve Türkçe/İngilizce CV dosyalarını yönetin.</p>
                   </div>
-                  <Button onClick={handleSaveProfile} className="bg-zinc-100 text-zinc-950 hover:bg-zinc-200 gap-2 text-sm font-bold h-11 px-5 rounded-xl w-full sm:w-fit">
-                    <Save className="w-4 h-4" /> Değişiklikleri Kaydet
-                  </Button>
                 </div>
-{/* ÇALIŞMA / FIRSAT DURUMU YÖNETİMİ */}
-                  <div className="p-5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-                      <div>
-                        <h4 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
-                          <span className={`w-2.5 h-2.5 rounded-full ${profile.is_available ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
-                          Çalışma & Fırsat Durumu Rozeti
-                        </h4>
-                        <p className="text-xs text-zinc-400 mt-0.5">Sitenin en tepesindeki durum rozetini yönetin.</p>
-                      </div>
-
-                      <label className="flex items-center gap-2 text-xs font-semibold text-zinc-200 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={profile.is_available ?? true}
-                          onChange={(e) => setProfile({ ...profile, is_available: e.target.checked })}
-                          className="w-4 h-4 rounded border-zinc-700 bg-zinc-900"
-                        />
-                        Aktif / Fırsatlara Açık (Yeşil Işık)
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-xs font-semibold text-blue-400 block mb-1">Durum Metni (Türkçe)</label>
-                        <Input
-                          value={profile.status_tr || ""}
-                          onChange={(e) => setProfile({ ...profile, status_tr: e.target.value })}
-                          placeholder="Örn: Yeni Projelere & Fırsatlara Açık"
-                          className="bg-zinc-900 border-zinc-700 text-zinc-100 h-11 text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs font-semibold text-purple-400 block mb-1">Durum Metni (İngilizce - EN)</label>
-                        <Input
-                          value={profile.status_en || ""}
-                          onChange={(e) => setProfile({ ...profile, status_en: e.target.value })}
-                          placeholder="Örn: Open to New Roles & Projects"
-                          className="bg-zinc-900 border-zinc-700 text-zinc-100 h-11 text-sm"
-                        />
-                      </div>
-                    </div>
+                {/* ÇALIŞMA / FIRSAT DURUMU */}
+                <div className="p-5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-sm text-zinc-100 flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${profileForm.is_available ?? true ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
+                      Çalışma & Fırsat Durumu
+                    </h4>
+                    <p className="text-xs text-zinc-400 mt-0.5">Sitenin en tepesindeki durum yazısını gösterir veya gizler.</p>
                   </div>
-                {saveStatus && (
-                  <div className="p-3.5 bg-emerald-950/60 border border-emerald-700 text-emerald-300 text-sm font-semibold rounded-xl">
-                    {saveStatus}
-                  </div>
-                )}
+
+                  <label className="flex items-center gap-2 text-xs font-semibold text-zinc-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={profileForm.is_available ?? true}
+                      onChange={(e) => editProfile({ is_available: e.target.checked })}
+                      className="w-4 h-4 rounded border-zinc-700 bg-zinc-900"
+                    />
+                    Aktif / Fırsatlara Açık (Yeşil Işık)
+                  </label>
+                </div>
 
                 <div className="bg-zinc-900 border border-zinc-700/80 rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl">
                   {/* CV DOSYALARI */}
@@ -1214,41 +1211,41 @@ export default function AdminPage() {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Ad Soyad</label>
-                      <Input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.name || ""} onChange={(e) => editProfile({ name: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">İletişim E-posta</label>
-                      <Input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.email || ""} onChange={(e) => editProfile({ email: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">GitHub Linki</label>
-                      <Input value={profile.github_url} onChange={(e) => setProfile({ ...profile, github_url: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.github_url || ""} onChange={(e) => editProfile({ github_url: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">LinkedIn Linki</label>
-                      <Input value={profile.linkedin_url} onChange={(e) => setProfile({ ...profile, linkedin_url: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.linkedin_url || ""} onChange={(e) => editProfile({ linkedin_url: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-4 border-t border-zinc-800">
                     <div>
                       <label className="text-sm font-semibold text-blue-400 block mb-1.5">Unvan (Türkçe)</label>
-                      <Input value={profile.title_tr} onChange={(e) => setProfile({ ...profile, title_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.title_tr || ""} onChange={(e) => editProfile({ title_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-purple-400 block mb-1.5">Unvan (İngilizce - EN)</label>
-                      <Input value={profile.title_en} onChange={(e) => setProfile({ ...profile, title_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
+                      <Input value={profileForm.title_en || ""} onChange={(e) => editProfile({ title_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-blue-400 block mb-1.5">Hakkında (Türkçe)</label>
-                      <Textarea rows={4} value={profile.about_tr} onChange={(e) => setProfile({ ...profile, about_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
+                      <Textarea rows={4} value={profileForm.about_tr || ""} onChange={(e) => editProfile({ about_tr: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-purple-400 block mb-1.5">Hakkında (İngilizce - EN)</label>
-                      <Textarea rows={4} value={profile.about_en} onChange={(e) => setProfile({ ...profile, about_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
+                      <Textarea rows={4} value={profileForm.about_en || ""} onChange={(e) => editProfile({ about_en: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
                     </div>
                   </div>
 
@@ -1256,19 +1253,9 @@ export default function AdminPage() {
                     <h3 className="text-base font-bold text-amber-400 flex items-center gap-2">
                       <Globe className="w-4 h-4" /> SEO / AEO Ayarları
                     </h3>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Meta Title</label>
-                        <Input value={profile.meta_title} onChange={(e) => setProfile({ ...profile, meta_title: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
-                      </div>
-                      <div>
-                        <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Anahtar Kelimeler</label>
-                        <Input value={Array.isArray(profile.keywords) ? profile.keywords.join(", ") : profile.keywords} onChange={(e) => setProfile({ ...profile, keywords: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 h-12 text-sm" />
-                      </div>
-                    </div>
                     <div>
                       <label className="text-sm font-semibold text-zinc-100 block mb-1.5">Meta Description</label>
-                      <Textarea rows={2} value={profile.meta_description} onChange={(e) => setProfile({ ...profile, meta_description: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
+                      <Textarea rows={2} value={profileForm.meta_description || ""} onChange={(e) => editProfile({ meta_description: e.target.value })} className="bg-zinc-950 border-zinc-700 text-zinc-100 text-sm p-3.5 leading-relaxed" />
                     </div>
                   </div>
                 </div>
@@ -1283,7 +1270,7 @@ export default function AdminPage() {
                     <h2 className="text-2xl font-bold text-zinc-100">Yayınlar ve Araştırmalar</h2>
                     <p className="text-xs text-zinc-400 mt-1">Akademik makalelerinizi düzenleyin, sıralayın veya yeni ekleyin.</p>
                   </div>
-                  <Button onClick={() => setEditingPublication({})} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
+                  <Button onClick={() => openForm(setEditingPublication, {})} className="bg-blue-600 hover:bg-blue-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Yayın Ekle
                   </Button>
                 </div>
@@ -1301,15 +1288,15 @@ export default function AdminPage() {
 
                       <div className="flex items-center gap-2">
                         <div className="flex items-center border border-zinc-700 rounded-xl overflow-hidden bg-zinc-800">
-                          <button type="button" onClick={() => handleMoveItem("publications", publications, setPublications, index, "up")} disabled={index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
+                          <button type="button" onClick={() => handleMoveItem("publications", publications, setPublications, publications[index], publications[index - 1])} disabled={busy || index === 0} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↑</button>
                           <div className="w-[1px] h-4 bg-zinc-700" />
-                          <button type="button" onClick={() => handleMoveItem("publications", publications, setPublications, index, "down")} disabled={index === publications.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
+                          <button type="button" onClick={() => handleMoveItem("publications", publications, setPublications, publications[index], publications[index + 1])} disabled={busy || index === publications.length - 1} className="px-2.5 py-1.5 text-zinc-300 hover:text-white hover:bg-zinc-700 disabled:opacity-25 transition-colors text-sm">↓</button>
                         </div>
 
-                        <Button onClick={() => setEditingPublication({ ...pub })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
+                        <Button onClick={() => openForm(setEditingPublication, { ...pub })} className="bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-sm gap-2 h-9 px-4 rounded-xl border border-zinc-700">
                           <Edit3 className="w-4 h-4 text-blue-400" /> Düzenle
                         </Button>
-                        <Button onClick={() => handleDeletePublication(pub.id)} variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
+                        <Button onClick={() => handleDelete("Yayın", "Bu yayını silmek istediğinize emin misiniz?", "publications", setPublications, pub.id)} disabled={busy} aria-label="Sil" variant="ghost" size="sm" className="text-zinc-400 hover:text-red-400 h-9 w-9 p-0 rounded-xl">
                           <Trash2 className="w-4 h-4" />
                         </Button>
                       </div>
@@ -1327,7 +1314,7 @@ export default function AdminPage() {
                     <h2 className="text-2xl font-bold text-zinc-100">Yetenek Grupları</h2>
                     <p className="text-xs text-zinc-400 mt-1">Kategorileri ve teknolojileri yönet.</p>
                   </div>
-                  <Button onClick={handleAddSkillCategory} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
+                  <Button onClick={handleAddSkillCategory} disabled={busy} className="bg-emerald-600 hover:bg-emerald-500 text-white gap-2 text-sm font-bold h-11 px-5 rounded-xl shadow-md w-full sm:w-fit">
                     <Plus className="w-4 h-4" /> Yeni Grup Ekle
                   </Button>
                 </div>
@@ -1341,10 +1328,10 @@ export default function AdminPage() {
                           <span className="text-xs text-zinc-400 font-mono">{s.category_en}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <Button onClick={() => handleAddSkillItem(s.id, s.items || [])} size="sm" variant="outline" className="border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs gap-1.5 h-8 font-semibold">
+                          <Button onClick={() => handleAddSkillItem(s.id, s.items || [])} disabled={busy} size="sm" variant="outline" className="border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs gap-1.5 h-8 font-semibold">
                             <Plus className="w-3.5 h-3.5" /> Ekle
                           </Button>
-                          <Button onClick={() => handleDeleteSkillCategory(s.id)} variant="ghost" size="sm" className="text-zinc-500 hover:text-red-400 h-8 w-8 p-0" title="Grubu Komple Sil">
+                          <Button onClick={() => handleDelete("Yetenek grubu", "Bu yetenek grubunu ve içindeki tüm teknolojileri tamamen silmek istediğinize emin misiniz?", "skills", setSkills, s.id)} disabled={busy} aria-label="Sil" variant="ghost" size="sm" className="text-zinc-500 hover:text-red-400 h-8 w-8 p-0" title="Grubu Komple Sil">
                             <Trash2 className="w-4 h-4" />
                           </Button>
                         </div>
@@ -1354,7 +1341,7 @@ export default function AdminPage() {
                         {s.items?.map((item: string) => (
                           <span key={item} className="text-xs sm:text-sm px-3 py-1.5 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200 font-mono flex items-center gap-2">
                             {item}
-                            <button onClick={() => handleDeleteSkillItem(s.id, s.items || [], item)} className="text-zinc-400 hover:text-red-400 text-base font-bold ml-1 transition-colors" title="Sil">×</button>
+                            <button onClick={() => handleDeleteSkillItem(s.id, s.items || [], item)} disabled={busy} aria-label={`${item}: sil`} className="text-zinc-400 hover:text-red-400 text-base font-bold ml-1 transition-colors" title="Sil">×</button>
                           </span>
                         ))}
                       </div>
