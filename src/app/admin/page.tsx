@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { checkCvFile, newCvPath } from "@/lib/cv";
 import type { Language } from "@/lib/i18n";
+import { CvInfo } from "@/components/admin/cv-info";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -32,6 +34,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+const CV_SESSION_LOST = "Oturumun kapandı, CV yüklenmedi.";
+
 export default function AdminPage() {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +48,7 @@ export default function AdminPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
+  const [sessionNotice, setSessionNotice] = useState("");
 
   // Data States
   const [profile, setProfile] = useState<any>(null);
@@ -82,6 +87,9 @@ export default function AdminPage() {
   // Supabase sekmeye her dönüşte oturum olayı gönderir. Aynı kullanıcı için veriyi
   // yeniden okumak formdaki kaydedilmemiş değişiklikleri silerdi.
   const loadedUserId = useRef<string | null>(null);
+  const isLoggingOut = useRef(false); // "Çıkış Yap" ile çıkınca uyarı gösterilmez
+  const isCvPending = useRef(false); // dosya seçiliyor veya yükleniyor
+  const cvVersion = useRef(0); // yükleme sırasında başlamış eski okumaları ayırt eder
 
   // Load Session
   useEffect(() => {
@@ -96,12 +104,30 @@ export default function AdminPage() {
       setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" && !isLoggingOut.current) {
+        setSessionNotice(isCvPending.current ? CV_SESSION_LOST : "Oturumun kapandı.");
+      }
+      if (session) setSessionNotice("");
       setSession(session);
       loadOnce(session?.user.id);
     });
 
     return () => subscription.unsubscribe();
+  }, []);
+
+  // CV başka sekmeden değişmiş olabilir: sekmeye dönünce yalnızca CV alanları yeniden okunur
+  useEffect(() => {
+    const refreshCv = async () => {
+      if (document.visibilityState !== "visible" || !loadedUserId.current) return;
+      const version = cvVersion.current;
+      const { data } = await supabase.from("profile").select("cv_url, cv_url_tr, cv_url_en").single();
+      if (data && version === cvVersion.current) {
+        setProfile((current: object | null) => current && { ...current, ...data });
+      }
+    };
+    document.addEventListener("visibilitychange", refreshCv);
+    return () => document.removeEventListener("visibilitychange", refreshCv);
   }, []);
 
   async function loadAllData() {
@@ -129,7 +155,9 @@ export default function AdminPage() {
   };
 
   const handleLogout = async () => {
+    isLoggingOut.current = true;
     await supabase.auth.signOut();
+    isLoggingOut.current = false;
   };
 
   // --- GENEL SIRALAMA (YUKARI / AŞAĞI TAŞIMA) ---
@@ -211,14 +239,22 @@ export default function AdminPage() {
     const file = input.files?.[0];
     if (!file) return;
 
+    isCvPending.current = true;
+    cvVersion.current++;
     setUploadingCv(lang);
     setCvMessage(null);
     try {
       const fileError = await checkCvFile(file);
       if (fileError) throw new Error(fileError);
 
-      const { data: auth } = await supabase.auth.getSession();
-      if (!auth.session) throw new Error("Oturumunuz kapanmış. Yeniden giriş yapın.");
+      const { data: auth, error: authError } = await supabase.auth.getSession();
+      if (isAuthRetryableFetchError(authError)) throw new Error("Bağlantı kurulamadı, CV yüklenmedi. Tekrar dene.");
+      if (!auth.session) {
+        setSessionNotice(CV_SESSION_LOST);
+        setSession(null);
+        loadedUserId.current = null;
+        throw new Error(CV_SESSION_LOST);
+      }
 
       const filePath = newCvPath(lang);
       const { error } = await supabase.storage
@@ -241,11 +277,13 @@ export default function AdminPage() {
       }
 
       setProfile((current: object) => ({ ...current, ...cvField }));
-      setCvMessage({ lang, text: "CV yüklendi ve yayına alındı.", isError: false });
+      setCvMessage({ lang, text: "CV yüklendi ve yayına alındı. Açık site sekmesini yenile.", isError: false });
     } catch (error) {
       setCvMessage({ lang, text: error instanceof Error ? error.message : "Dosya yüklenemedi.", isError: true });
     } finally {
       input.value = ""; // aynı dosya yeniden seçilebilsin
+      cvVersion.current++;
+      isCvPending.current = false;
       setUploadingCv(null);
     }
   };
@@ -270,6 +308,7 @@ export default function AdminPage() {
             type="file"
             accept="application/pdf,.pdf"
             aria-label={`${title}: ${url ? "Değiştir" : "PDF yükle"}`}
+            onClick={() => { isCvPending.current = true; }}
             onChange={(e) => handleCvUpload(e, lang)}
             className="peer sr-only"
             disabled={uploadingCv !== null}
@@ -280,6 +319,7 @@ export default function AdminPage() {
           </span>
         </label>
       </div>
+      {url && <CvInfo key={url} url={url} />}
       {cvMessage?.lang === lang && (
         <p role="status" className={`text-xs font-semibold ${cvMessage.isError ? "text-red-400" : "text-emerald-400"}`}>
           {cvMessage.text}
@@ -288,7 +328,8 @@ export default function AdminPage() {
     </div>
   );
 
-  // --- PROFİL & ÇALIŞMA DURUMU KAYDETME (CV'ler yüklenince kendiliğinden kaydedilir) ---
+  // --- PROFİL & ÇALIŞMA DURUMU KAYDETME ---
+  // CV alanları buraya eklenmemeli: açık kalmış eski bir sekme yeni CV'nin üstüne yazardı.
   const handleSaveProfile = async () => {
     setSaveStatus("Kaydediliyor...");
 
@@ -528,6 +569,11 @@ export default function AdminPage() {
             <h2 className="text-2xl font-extrabold text-zinc-100">Yönetim Konsolu</h2>
             <p className="text-sm text-zinc-300 mt-1">Devam etmek için yönetici kimliğinizle giriş yapın.</p>
           </div>
+          {sessionNotice && (
+            <p role="alert" className="mb-4 p-3.5 rounded-xl bg-amber-950/60 border border-amber-700 text-amber-200 text-sm font-semibold">
+              {sessionNotice}
+            </p>
+          )}
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="text-sm font-semibold text-zinc-200 block mb-1.5">E-posta Adresi</label>
