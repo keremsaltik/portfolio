@@ -1,9 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { imageSize } from "image-size";
+import type { ImageRatios } from "@/lib/ratio";
 import { IMAGE_HOST } from "@/lib/site";
-
-/** Görsel adresi -> en / boy oranı. Okunamayan görsel listede yer almaz. */
-export type ImageRatios = Record<string, number>;
 
 const HEADER_BYTES = 128 * 1024; // Boyut dosyanın başında yazar, tamamını indirmeye gerek yok
 const TIMEOUT_MS = 1500;

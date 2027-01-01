@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { ImageRatios } from "@/lib/image-ratio";
+import { DEFAULT_RATIO, type ImageRatios } from "@/lib/ratio";
 import type { Translations } from "@/lib/i18n";
 import { Icon } from "./icon";
 import { RemoteImage } from "./remote-image";
@@ -15,7 +15,6 @@ interface Props {
 }
 
 const EDGE = 4; // Kaydırma konumu kesirli olabildiği için pay
-const DEFAULT_RATIO = 9 / 19.5; // Oranı bilinmeyen görsel yüklenene kadar telefon ekranı sayılır
 
 /** home.css'teki .shot genişliğinin piksel karşılığı; tarayıcı uygun boyutta dosya seçsin diye */
 function shotSizes(ratio: number) {
